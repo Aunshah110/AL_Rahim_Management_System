@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Admin Dashboard - Al-Rahim Agri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <!-- Left Navigation Bar -->
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
+                <h3>AL-RAHIM AGRI</h3>
+            </div>
+            <nav class="nav-links">
+                <a href="{{ url_for('super_admin_dashboard') }}" class="active">📊 Dashboard & Users</a>
+                <a href="{{ url_for('change_password') }}">🔒 Profile & Change Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">🚪 Logout</a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-header">
+                <h1>Super Admin Control Panel</h1>
+            </header>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <div class="grid-2">
+                <!-- Create User Form -->
+                <div class="card">
+                    <h3>Create New User</h3>
+                    <form method="POST" action="{{ url_for('super_admin_dashboard') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        
+                        <div class="form-group">
+                            <label>Assigned User ID (Primary Key - Text)</label>
+                            <input type="text" name="new_user_id" required placeholder="e.g., PM-002 or Awais01">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Full Name</label>
+                            <input type="text" name="new_full_name" required placeholder="e.g., Awais">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Assign Role / Dashboard</label>
+                            <select name="new_role" required>
+                                <option value="" disabled selected>Select Role</option>
+                                <option value="SUPER_ADMIN">Super Admin</option>
+                                <option value="PRODUCTION_MANAGER">Production Manager</option>
+                                <option value="INVENTORY_MANAGER">Inventory Manager</option>
+                                <option value="SALES_MANAGER">Sales Manager</option>
+                                <option value="FINANCE_MANAGER">Finance Manager</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Password</label>
+                            <input type="password" name="new_password" required placeholder="Set initial password">
+                        </div>
+
+                        <button type="submit" class="btn-primary">Create User</button>
+                    </form>
+                </div>
+
+                <!-- Users Table -->
+                <div class="card table-card">
+                    <h3>Registered System Users</h3>
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>User ID</th>
+                                <th>Full Name</th>
+                                <th>Role / Dashboard</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in users %}
+                            <tr>
+                                <td><strong>{{ user.user_id }}</strong></td>
+                                <td>{{ user.full_name }}</td>
+                                <td><span class="badge">{{ user.role }}</span></td>
+                                <td>{{ 'Active' if user.is_active else 'Disabled' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

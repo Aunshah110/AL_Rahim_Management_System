@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Insights &amp; Visual Graphs - Al-Rahim Agri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
+                <h3>AL-RAHIM AGRI</h3>
+            </div>
+            <nav class="nav-links">
+                <a href="{{ url_for('user_dashboard') }}">My Dashboard</a>
+                <a href="{{ url_for('production_enter') }}">Enter Batch Details</a>
+                <a href="{{ url_for('production_records') }}">View Records</a>
+                <a href="{{ url_for('production_report') }}">Batch Report</a>
+                <a href="{{ url_for('production_statistics') }}">Statistics &amp; Reports</a>
+                <a href="{{ url_for('production_insights') }}" class="active">Insights &amp; Graphs</a>
+                <a href="{{ url_for('user_profile') }}">Profile & Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+            </nav>
+            <div class="user-badge">
+                <p><strong>{{ session['full_name'] }}</strong></p>
+                <span>ID: {{ session['user_id'] }} | {{ session['role'] }}</span>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-header">
+                <h1>Insights &amp; Visual Graphs</h1>
+                <p class="subtitle">Compare batches, resources, production, and waste performance.</p>
+            </header>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- Date filter -->
+            <div class="card" style="margin-bottom: 25px;">
+                <h3>Date Range Filter</h3>
+                <form method="GET" action="{{ url_for('production_insights') }}" class="form-grid">
+                    <div class="form-group">
+                        <label>From Date</label>
+                        <input type="date" name="from" value="{{ date_from }}">
+                    </div>
+                    <div class="form-group">
+                        <label>To Date</label>
+                        <input type="date" name="to" value="{{ date_to }}">
+                    </div>
+                    <div class="form-group form-actions">
+                        <label>&nbsp;</label>
+                        <button type="submit" class="btn btn-primary">Show Insights</button>
+                    </div>
+                </form>
+                {% if errors %}
+                    {% for e in errors %}<div class="alert alert-danger" style="margin-top:10px;">{{ e }}</div>{% endfor %}
+                {% endif %}
+            </div>
+
+            {% if submitted and not errors and insights %}
+                {% set rows = insights.rows %}
+                {% set totals = insights.totals %}
+                {% set best = insights.best %}
+                {% set worst = insights.worst %}
+
+                <!-- KPI CARDS -->
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <span class="kpi-label">Batches Analyzed</span>
+                        <span class="kpi-value">{{ insights.count }}</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Total Gross Input (kg)</span>
+                        <span class="kpi-value">{{ '%.0f'|format(totals.gross) }}</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Total Production (kg)</span>
+                        <span class="kpi-value">{{ '%.0f'|format(totals.total_production) }}</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Overall Yield %</span>
+                        <span class="kpi-value">{{ '%.2f'|format(totals.yield_pct) }}%</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Avg Yield %</span>
+                        <span class="kpi-value">{{ insights.avg_yield }}%</span>
+                    </div>
+                    <div class="kpi-card">
+                        <span class="kpi-label">Avg Waste %</span>
+                        <span class="kpi-value">{{ insights.avg_waste_pct }}%</span>
+                    </div>
+                    <div class="kpi-card kpi-best">
+                        <span class="kpi-label">🏆 Best Batch</span>
+                        <span class="kpi-value">{{ best.batch_no }}</span>
+                        <span class="kpi-sub">Score {{ best.score }}</span>
+                    </div>
+                    <div class="kpi-card kpi-worst">
+                        <span class="kpi-label">⚠️ Needs Attention</span>
+                        <span class="kpi-value">{{ worst.batch_no }}</span>
+                        <span class="kpi-sub">Score {{ worst.score }}</span>
+                    </div>
+                </div>
+
+                <!-- CHARTS GRID -->
+                <div class="charts-grid">
+                    <div class="card chart-card">
+                        <h3>Batch Performance Score</h3>
+                        <canvas id="chartScore"></canvas>
+                    </div>
+                    <div class="card chart-card">
+                        <h3>Yield % Comparison</h3>
+                        <canvas id="chartYield"></canvas>
+                    </div>
+                    <div class="card chart-card">
+                        <h3>Waste % of Gross Input</h3>
+                        <canvas id="chartWaste"></canvas>
+                    </div>
+                    <div class="card chart-card">
+                        <h3>Production vs Net Input</h3>
+                        <canvas id="chartProduction"></canvas>
+                    </div>
+                    <div class="card chart-card">
+                        <h3>Resource Consumption (Utilities)</h3>
+                        <canvas id="chartUtilities"></canvas>
+                    </div>
+                    <div class="card chart-card">
+                        <h3>Chemicals Consumption</h3>
+                        <canvas id="chartChemicals"></canvas>
+                    </div>
+                </div>
+
+                <!-- Ranked table -->
+                <div class="card" style="margin-top:25px;">
+                    <h3>Batch Ranking</h3>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>Batch</th>
+                                    <th>Product</th>
+                                    <th>Date</th>
+                                    <th>Yield %</th>
+                                    <th>Waste %</th>
+                                    <th>Production (kg)</th>
+                                    <th>Score</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for r in rows|sort(attribute='rank') %}
+                                <tr>
+                                    <td><strong>#{{ r.rank }}</strong></td>
+                                    <td>{{ r.batch_no }}</td>
+                                    <td>{{ r.product_type }}</td>
+                                    <td>{{ r.production_date }}</td>
+                                    <td>{{ '%.2f'|format(r.yield_pct) }}%</td>
+                                    <td>{{ '%.2f'|format(r.waste_pct) }}%</td>
+                                    <td>{{ '%.0f'|format(r.total_production) }}</td>
+                                    <td>
+                                        <span class="score-badge
+                                            {% if r.score >= 75 %}score-good
+                                            {% elif r.score >= 50 %}score-mid
+                                            {% else %}score-low{% endif %}">
+                                            {{ r.score }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Data for Chart.js -->
+                <script id="insights-data" type="application/json">
+                    {{ {
+                        'labels': rows|map(attribute='batch_no')|list,
+                        'scores': rows|map(attribute='score')|list,
+                        'yields': rows|map(attribute='yield_pct')|list,
+                        'wastes': rows|map(attribute='waste_pct')|list,
+                        'productions': rows|map(attribute='total_production')|list,
+                        'nets': rows|map(attribute='net_input')|list,
+                        'electricity': rows|map(attribute='electricity')|list,
+                        'furnace_oil': rows|map(attribute='furnace_oil')|list,
+                        'diesel': rows|map(attribute='diesel')|list,
+                        'citric': rows|map(attribute='citric')|list,
+                        'ascorbic': rows|map(attribute='ascorbic')|list,
+                        'caustic': rows|map(attribute='caustic')|list,
+                        'nitric': rows|map(attribute='nitric')|list
+                    }|tojson }}
+                </script>
+            {% elif submitted and not errors %}
+                <div class="card"><p style="color: var(--muted);">No batches found in this date range.</p></div>
+            {% else %}
+                <div class="card">
+                    <p style="color: var(--muted);">Select a date range and click <strong>Show Insights</strong>.</p>
+                </div>
+            {% endif %}
+        </main>
+    </div>
+
+    {% if submitted and not errors and insights %}
+    <script>
+        const DATA = JSON.parse(document.getElementById('insights-data').textContent);
+
+        const green  = '#2e7d32';
+        const gold   = '#fbc02d';
+        const red    = '#d32f2f';
+        const blue   = '#1976d2';
+        const purple = '#7b1fa2';
+        const teal   = '#00897b';
+
+        const commonOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom' },
+                tooltip: { mode: 'index', intersect: false }
+            },
+            scales: {
+                x: { ticks: { autoSkip: false, maxRotation: 45, minRotation: 0 } },
+                y: { beginAtZero: true }
+            }
+        };
+
+        // 1) Score bar
+        new Chart(document.getElementById('chartScore'), {
+            type: 'bar',
+            data: {
+                labels: DATA.labels,
+                datasets: [{
+                    label: 'Performance Score (0-100)',
+                    data: DATA.scores,
+                    backgroundColor: DATA.scores.map(s =>
+                        s >= 75 ? green : s >= 50 ? gold : red),
+                    borderColor: '#263238',
+                    borderWidth: 1
+                }]
+            },
+            options: { ...commonOptions, scales: { ...commonOptions.scales, y: { beginAtZero: true, max: 100 } } }
+        });
+
+        // 2) Yield %
+        new Chart(document.getElementById('chartYield'), {
+            type: 'line',
+            data: {
+                labels: DATA.labels,
+                datasets: [{
+                    label: 'Yield %',
+                    data: DATA.yields,
+                    borderColor: green,
+                    backgroundColor: 'rgba(46,125,50,0.15)',
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 5
+                }]
+            },
+            options: commonOptions
+        });
+
+        // 3) Waste %
+        new Chart(document.getElementById('chartWaste'), {
+            type: 'bar',
+            data: {
+                labels: DATA.labels,
+                datasets: [{
+                    label: 'Waste % of Gross',
+                    data: DATA.wastes,
+                    backgroundColor: red,
+                    borderColor: '#b71c1c',
+                    borderWidth: 1
+                }]
+            },
+            options: commonOptions
+        });
+
+        // 4) Production vs Net Input (grouped bar)
+        new Chart(document.getElementById('chartProduction'), {
+            type: 'bar',
+            data: {
+                labels: DATA.labels,
+                datasets: [
+                    { label: 'Total Production', data: DATA.productions, backgroundColor: green },
+                    { label: 'Net Input',        data: DATA.nets,        backgroundColor: gold }
+                ]
+            },
+            options: commonOptions
+        });
+
+        // 5) Utilities (grouped)
+        new Chart(document.getElementById('chartUtilities'), {
+            type: 'bar',
+            data: {
+                labels: DATA.labels,
+                datasets: [
+                    { label: 'Electricity (units)', data: DATA.electricity, backgroundColor: blue },
+                    { label: 'Furnace Oil (L)',      data: DATA.furnace_oil, backgroundColor: teal },
+                    { label: 'Diesel (L)',           data: DATA.diesel,      backgroundColor: purple }
+                ]
+            },
+            options: commonOptions
+        });
+
+        // 6) Chemicals (grouped)
+        new Chart(document.getElementById('chartChemicals'), {
+            type: 'bar',
+            data: {
+                labels: DATA.labels,
+                datasets: [
+                    { label: 'Citric Acid',   data: DATA.citric,   backgroundColor: '#558b2f' },
+                    { label: 'Ascorbic Acid', data: DATA.ascorbic, backgroundColor: '#9e9d24' },
+                    { label: 'Caustic Soda',  data: DATA.caustic,  backgroundColor: '#ef6c00' },
+                    { label: 'Nitric Acid',   data: DATA.nitric,   backgroundColor: '#6a1b9a' }
+                ]
+            },
+            options: commonOptions
+        });
+    </script>
+    {% endif %}
+</body>
+</html>

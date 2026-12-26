@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ session['role'] }} Dashboard - Al-Rahim Agri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <!-- Left Navigation Bar (consistent with Super Admin) -->
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Al-Rahim Agri Logo">
+                <h3>AL-RAHIM AGRI</h3>
+            </div>
+            <nav class="nav-links">
+                <a href="{{ url_for('user_dashboard') }}" class="active">My Dashboard</a>
+                {% if session['role'] == 'Production Manager' %}
+                    <a href="{{ url_for('production_enter') }}">Enter Batch Details</a>
+                    <a href="{{ url_for('production_records') }}">View Records</a>
+                    <a href="{{ url_for('production_report') }}">Batch Reports</a>
+                    <a href="{{ url_for('production_statistics') }}">Statistics &amp; Reports</a>
+                {% elif session['role'] == 'Weight Manager' %}
+                    <a href="{{ url_for('weight_enter') }}">Enter Details</a>
+                    <a href="{{ url_for('weight_records') }}">View Records</a>
+                {% elif session['role'] == 'Utilities Manager' %}
+                    <a href="{{ url_for('electrical_enter') }}">Enter Details</a>
+                    <a href="{{ url_for('electrical_records') }}">View Records</a>
+                {% elif session['role'] == 'Admin' %}
+                    <a href="{{ url_for('admin_enter') }}">Enter Details</a>
+                    <a href="{{ url_for('admin_records') }}">View Records</a>
+                {% elif session['role'] == 'Store Manager' %}
+                    <a href="{{ url_for('store_enter') }}">Enter Details</a>
+                    <a href="{{ url_for('store_records') }}">View Records</a>
+                {% endif %}
+                <a href="{{ url_for('user_profile') }}">Profile & Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+            </nav> 
+            <div class="user-badge">
+                <p><strong>{{ session['full_name'] }}</strong></p>
+                <span>ID: {{ session['user_id'] }} | {{ session['role'] }}</span>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-header">
+                <h1>Welcome {{ session['full_name'] }}, {{ session['role'] }}</h1>
+                <p class="subtitle">Al-Rahim Agri Processing Pvt. Ltd. — {{ session['role'] }} Portal</p>
+            </header>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- Quick Summary Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-label">Assigned Role</span>
+                    <h2>{{ session['role'] }}</h2>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">User ID</span>
+                    <h2>{{ session['user_id'] }}</h2>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Account Status</span>
+                    <h2 class="status-active">● Active</h2>
+                </div>
+            </div>
+
+            <div class="card" style="margin-top: 25px;">
+                <h3>{{ session['role'] }} Workspace</h3>
+                <p style="color:#546e7a; line-height:1.6;">
+                    Welcome to your dedicated workspace, <strong>{{ session['full_name'] }}</strong>.
+                    Your role as <strong>{{ session['role'] }}</strong> grants you access only to this dashboard.
+                    Use the navigation on the left to manage your records, reports, and account security.
+                </p>
+            </div>
+        </main>
+    </div>
+</body>
+</html>

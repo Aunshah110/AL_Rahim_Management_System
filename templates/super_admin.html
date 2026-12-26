@@ -3,25 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Super Admin Dashboard - Al-Rahim Agri</title>
+    <title>Super Admin - Al-Rahim Agri</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
     <div class="dashboard-layout">
-        <!-- Left Navigation Bar -->
         <aside class="sidebar">
             <div class="sidebar-logo">
                 <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
                 <h3>AL-RAHIM AGRI</h3>
             </div>
             <nav class="nav-links">
-                <a href="{{ url_for('super_admin_dashboard') }}" class="active">📊 Dashboard & Users</a>
-                <a href="{{ url_for('change_password') }}">🔒 Profile & Change Password</a>
-                <a href="{{ url_for('logout') }}" class="logout-btn">🚪 Logout</a>
+                <a href="{{ url_for('super_admin_dashboard') }}" >Manage Users</a>
+                <a href="{{ url_for('change_password') }}">Change Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
             </nav>
         </aside>
 
-        <!-- Main Content -->
         <main class="main-content">
             <header class="top-header">
                 <h1>Super Admin Control Panel</h1>
@@ -35,63 +33,114 @@
                 {% endif %}
             {% endwith %}
 
-            <div class="grid-2">
-                <!-- Create User Form -->
-                <div class="card">
-                    <h3>Create New User</h3>
-                    <form method="POST" action="{{ url_for('super_admin_dashboard') }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        
-                        <div class="form-group">
-                            <label>Assigned User ID (Primary Key - Text)</label>
-                            <input type="text" name="new_user_id" required placeholder="e.g., PM-002 or Awais01">
-                        </div>
+            <!-- Create User -->
+            <div class="card" style="margin-bottom: 25px;">
+                <h3>Create New User</h3>
+                <form method="POST" action="{{ url_for('super_admin_dashboard') }}" class="form-grid">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-                        <div class="form-group">
-                            <label>Full Name</label>
-                            <input type="text" name="new_full_name" required placeholder="e.g., Awais">
-                        </div>
+                    <div class="form-group">
+                        <label>User ID (Primary Key)</label>
+                        <input type="text" name="new_user_id" required placeholder="e.g., WM-001, Awais01">
+                    </div>
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" name="new_full_name" required placeholder="e.g., Awais">
+                    </div>
+                    <div class="form-group">
+                        <label>Role</label>
+                        <select name="new_role" required>
+                            <option value="" disabled selected>Select Role</option>
+                            {% for role in allowed_roles %}
+                                <option value="{{ role }}">{{ role }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" name="new_password" required placeholder="Min 6 characters">
+                    </div>
+                    <div class="form-group">
+                        <label>Confirm Password</label>
+                        <input type="password" name="confirm_password" required placeholder="Re-enter password">
+                    </div>
+                    <div class="form-group form-actions">
+                        <button type="submit" class="btn btn-primary">Create User</button>
+                    </div>
+                </form>
+            </div>
 
-                        <div class="form-group">
-                            <label>Assign Role / Dashboard</label>
-                            <select name="new_role" required>
-                                <option value="" disabled selected>Select Role</option>
-                                <option value="SUPER_ADMIN">Super Admin</option>
-                                <option value="PRODUCTION_MANAGER">Production Manager</option>
-                                <option value="INVENTORY_MANAGER">Inventory Manager</option>
-                                <option value="SALES_MANAGER">Sales Manager</option>
-                                <option value="FINANCE_MANAGER">Finance Manager</option>
-                            </select>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Password</label>
-                            <input type="password" name="new_password" required placeholder="Set initial password">
-                        </div>
-
-                        <button type="submit" class="btn-primary">Create User</button>
-                    </form>
-                </div>
-
-                <!-- Users Table -->
-                <div class="card table-card">
-                    <h3>Registered System Users</h3>
+            <!-- Users Table -->
+            <div class="card table-card">
+                <h3>Registered System Users</h3>
+                <div class="table-responsive">
                     <table class="data-table">
                         <thead>
                             <tr>
                                 <th>User ID</th>
                                 <th>Full Name</th>
-                                <th>Role / Dashboard</th>
+                                <th>Role</th>
                                 <th>Status</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for user in users %}
                             <tr>
-                                <td><strong>{{ user.user_id }}</strong></td>
-                                <td>{{ user.full_name }}</td>
-                                <td><span class="badge">{{ user.role }}</span></td>
-                                <td>{{ 'Active' if user.is_active else 'Disabled' }}</td>
+                                <td colspan="5" class="edit-row-cell">
+                                    <form method="POST" action="{{ url_for('edit_user', user_id=user.user_id) }}" class="edit-row-form">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                        <div class="edit-row">
+                                            <div class="edit-field">
+                                                <label>User ID</label>
+                                                <input type="text" name="user_id" value="{{ user.user_id }}" required class="inline-input">
+                                            </div>
+                                            <div class="edit-field">
+                                                <label>Full Name</label>
+                                                <input type="text" name="full_name" value="{{ user.full_name }}" required class="inline-input">
+                                            </div>
+                                            <div class="edit-field">
+                                                <label>Role</label>
+                                                <select name="role" class="inline-select" {% if user.user_id == session['user_id'] %}disabled{% endif %}>
+                                                    {% if user.role == 'SUPER_ADMIN' %}
+                                                        <option value="SUPER_ADMIN" selected>Super Admin</option>
+                                                    {% endif %}
+                                                    {% for role in allowed_roles %}
+                                                        <option value="{{ role }}" {% if user.role == role %}selected{% endif %}>{{ role }}</option>
+                                                    {% endfor %}
+                                                </select>
+                                            </div>
+                                            <div class="edit-field">
+                                                <label>New Password</label>
+                                                <input type="password" name="new_password" placeholder="Leave blank to keep" class="inline-input">
+                                            </div>
+                                            <div class="edit-field">
+                                                <label>Confirm</label>
+                                                <input type="password" name="confirm_password" placeholder="Confirm new password" class="inline-input">
+                                            </div>
+                                            <div class="edit-field edit-status">
+                                                <label>Status</label>
+                                                <span class="{{ 'status-active' if user.is_active else 'status-inactive' }}">
+                                                    ● {{ 'Active' if user.is_active else 'Inactive' }}
+                                                </span>
+                                            </div>
+                                            <div class="edit-field edit-buttons">
+                                                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                    
+                                    
+                                    {% if user.user_id != session['user_id'] %}
+                                    <form method="POST" action="{{ url_for('toggle_user_status', user_id=user.user_id) }}" class="toggle-form">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm {{ 'btn-danger' if user.is_active else 'btn-success' }}">
+                                            {{ 'Deactivate' if user.is_active else 'Activate' }}
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </td>
                             </tr>
                             {% endfor %}
                         </tbody>

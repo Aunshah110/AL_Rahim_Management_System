@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Batch Report {{ batch_no }}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 14mm 12mm;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0;
+            font-family: 'Segoe UI', Arial, sans-serif; }
+        body { color: #263238; font-size: 10pt; line-height: 1.35; }
+        .report-header { display: flex; align-items: center; gap: 14px;
+            border-bottom: 3px solid #1b5e20; padding-bottom: 10px; margin-bottom: 12px; }
+        .report-header img { width: 62px; height: 62px; object-fit: contain; }
+        .report-header h2 { color: #1b5e20; font-size: 15pt; letter-spacing: .5px; }
+        .report-header p { color: #607d8b; font-size: 10pt; margin-top: 2px; }
+        .report-meta { display: flex; flex-wrap: wrap; gap: 10px 26px;
+            background: #f1f8e9; padding: 8px 12px; border-left: 4px solid #fbc02d;
+            margin-bottom: 12px; font-size: 9.5pt; }
+        .report-section { background: #2e7d32; color: #fff;
+            padding: 5px 10px; font-size: 9.5pt; letter-spacing: .4px;
+            margin: 12px 0 6px; text-transform: uppercase; }
+        .report-grid { display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 0; border: 1px solid #cfd8dc; }
+        .report-grid > div { padding: 5px 8px; border: 1px solid #eceff1;
+            display: flex; flex-direction: column; }
+        .report-grid > div span { font-size: 7.8pt; color: #607d8b;
+            text-transform: uppercase; letter-spacing: .3px; }
+        .report-grid > div strong { font-size: 9.8pt; color: #263238; margin-top: 1px; }
+        .report-note { margin-top: 12px; font-style: italic; font-size: 8.5pt;
+            color: #607d8b; border-top: 1px dashed #cfd8dc; padding-top: 6px; }
+        .muted-text { color: #90a4ae; font-style: italic; padding: 4px 0; }
+    </style>
+</head>
+<body>
+    {% set pb = report.pb %}
+    {% set d = report.derived %}
+    {% set weight = report.weight %}
+    {% set store = report.store %}
+    {% set admin = report.admin %}
+    {% set utilities = report.utilities %}
+
+    <div class="report-header">
+        <!-- Use file:// base_url passed by WeasyPrint; fallback to relative -->
+        <img src="{{ url_for('static', filename='img/logo.png', _external=True) }}" alt="Logo">
+        <div>
+            <h2>AL-RAHIM AGRI PROCESSING PVT. LTD.</h2>
+            <p>Batch Production Report</p>
+        </div>
+    </div>
+
+    <div class="report-meta">
+        <span><strong>Batch:</strong> {{ pb.batch_no }}</span>
+        <span><strong>Product:</strong> {{ pb.product_type }}</span>
+        <span><strong>Date:</strong> {{ pb.production_date or '—' }}</span>
+    </div>
+
+    <h4 class="report-section">Product &amp; Batch Information</h4>
+    <div class="report-grid">
+        <div><span>Product Type</span><strong>{{ pb.product_type or '—' }}</strong></div>
+        <div><span>Batch No.</span><strong>{{ pb.batch_no or '—' }}</strong></div>
+        <div><span>Drum Type</span><strong>{{ pb.drum_type or '—' }}</strong></div>
+        <div><span>Party</span><strong>{{ pb.party or '—' }}</strong></div>
+        <div><span>Production Date</span><strong>{{ pb.production_date or '—' }}</strong></div>
+        <div><span>Created By</span><strong>{{ pb.created_by or '—' }}</strong></div>
+    </div>
+
+    <h4 class="report-section">Quality Parameters</h4>
+    <div class="report-grid">
+        <div><span>Brix</span><strong>{{ pb.brix if pb.brix is not none else '—' }}</strong></div>
+        <div><span>pH</span><strong>{{ pb.ph if pb.ph is not none else '—' }}</strong></div>
+        <div><span>Acidity</span><strong>{{ pb.acidity if pb.acidity is not none else '—' }}</strong></div>
+        <div><span>Color</span><strong>{{ pb.color if pb.color is not none else '—' }}</strong></div>
+        <div><span>Consistency</span><strong>{{ pb.consistency if pb.consistency is not none else '—' }}</strong></div>
+        <div><span>Avg Brix Raw Fruit</span><strong>{{ pb.avg_brix_raw_fruit if pb.avg_brix_raw_fruit is not none else '—' }}</strong></div>
+    </div>
+
+    <h4 class="report-section">Crushing &amp; Filling Times</h4>
+    <div class="report-grid">
+        <div><span>Crushing Started</span><strong>{{ pb.crushing_start.strftime('%d-%m-%Y %I:%M %p') if pb.crushing_start else '—' }}</strong></div>
+        <div><span>Crushing Stopped</span><strong>{{ pb.crushing_stop.strftime('%d-%m-%Y %I:%M %p') if pb.crushing_stop else '—' }}</strong></div>
+        <div><span>Total Crushing Time</span><strong>{{ pb.total_crushing_time or '—' }}</strong></div>
+        <div><span>Filling Started</span><strong>{{ pb.filling_start.strftime('%d-%m-%Y %I:%M %p') if pb.filling_start else '—' }}</strong></div>
+        <div><span>Filling Completed</span><strong>{{ pb.filling_end.strftime('%d-%m-%Y %I:%M %p') if pb.filling_end else '—' }}</strong></div>
+        <div><span>Total Filling Time</span><strong>{{ pb.total_filling_time or '—' }}</strong></div>
+    </div>
+
+    <h4 class="report-section">Weigh Bridge / Raw Fruit Balance</h4>
+    <div class="report-grid">
+        <div><span>Gross Input (kg)</span><strong>{{ '%.2f'|format(d.gross) }}</strong></div>
+        <div><span>Sorted Tomato (kg)</span><strong>{{ '%.2f'|format(d.sorted) }}</strong></div>
+        <div><span>Crushing Waste (kg)</span><strong>{{ '%.2f'|format(d.cw) }}</strong></div>
+        <div><span>Tentative Process Waste</span><strong>{{ '%.2f'|format(d.tpw) }}</strong></div>
+        <div><span>Other Waste (kg)</span><strong>{{ '%.2f'|format(d.ow) }}</strong></div>
+        <div><span>Total Waste (kg)</span><strong>{{ '%.2f'|format(d.total_waste) }}</strong></div>
+        <div><span>Net Input (kg)</span><strong>{{ '%.2f'|format(d.net_input) }}</strong></div>
+        <div><span>Waste % of Gross</span><strong>{{ '%.2f'|format((d.total_waste/d.gross*100) if d.gross else 0) }} %</strong></div>
+        <div><span>Net Input % of Gross</span><strong>{{ '%.2f'|format((d.net_input/d.gross*100) if d.gross else 0) }} %</strong></div>
+    </div>
+
+    <h4 class="report-section">Production Output</h4>
+    <div class="report-grid">
+        <div><span>Aseptic Quantity</span><strong>{{ d.aseptic_qty }}</strong></div>
+        <div><span>Aseptic Total (×220)</span><strong>{{ d.aseptic_total }}</strong></div>
+        <div><span>Non-Aseptic Quantity</span><strong>{{ d.non_aseptic_qty }}</strong></div>
+        <div><span>Non-Aseptic Total (×200)</span><strong>{{ d.non_aseptic_total }}</strong></div>
+        <div><span>Sample Packing</span><strong>{{ d.sample_packing }}</strong></div>
+        <div><span>Sample Quantity</span><strong>{{ d.sample_qty }}</strong></div>
+        <div><span>Sample Total</span><strong>{{ d.sample_total }}</strong></div>
+        <div><span><b>Total Production (kg)</b></span><strong>{{ d.total_production }}</strong></div>
+        <div><span>Yield %</span><strong>{{ '%.2f'|format(d.yield_pct) }} %</strong></div>
+        <div><span>Expected Drums</span><strong>{{ '%.2f'|format(d.expected_drums) }}</strong></div>
+        {% if pb.hb_qty is not none %}<div><span>H.B Quantity</span><strong>{{ pb.hb_qty }}</strong></div>{% endif %}
+        {% if pb.cb_qty is not none %}<div><span>C.B Quantity</span><strong>{{ pb.cb_qty }}</strong></div>{% endif %}
+    </div>
+
+    <h4 class="report-section">Store / Chemicals &amp; Packaging</h4>
+    {% if store %}
+    <div class="report-grid">
+        <div><span>Citric Acid (kg)</span><strong>{{ store.citric_acid }}</strong></div>
+        <div><span>Ascorbic Acid (kg)</span><strong>{{ store.ascorbic_acid }}</strong></div>
+        <div><span>Caustic Soda (kg)</span><strong>{{ store.caustic_soda }}</strong></div>
+        <div><span>Nitric Acid (kg)</span><strong>{{ store.nitric_acid }}</strong></div>
+        <div><span>Drums (No.)</span><strong>{{ store.drums }}</strong></div>
+        <div><span>Aseptic Bags (No.)</span><strong>{{ store.aseptic_bags_single_layer }}</strong></div>
+        <div><span>Polythene Bags (kg)</span><strong>{{ store.polythene_bags }}</strong></div>
+        <div><span>Sample Bags 2.5 L</span><strong>{{ store.sample_bags_2_5_l }}</strong></div>
+        <div><span>Sample Bags 3 L</span><strong>{{ store.sample_bags_3_l }}</strong></div>
+        <div><span>Wooden Pallets</span><strong>{{ store.wooden_pallets }}</strong></div>
+        <div><span>Drum Wrapping</span><strong>{{ store.drum_wrapping }}</strong></div>
+        <div><span>Shrink Wrapping</span><strong>{{ store.shrink_wrapping }}</strong></div>
+    </div>
+    {% else %}<p class="muted-text">No Store record for this batch yet.</p>{% endif %}
+
+    <h4 class="report-section">Utilities (Electrical &amp; Fuel)</h4>
+    {% if utilities %}
+    <div class="report-grid">
+        <div><span>Electricity (units)</span><strong>{{ utilities.electricity_units }}</strong></div>
+        <div><span>Furnace Oil (liters)</span><strong>{{ utilities.furnace_oil_liters }}</strong></div>
+        <div><span>Diesel (liters)</span><strong>{{ utilities.diesel_liters }}</strong></div>
+    </div>
+    {% else %}<p class="muted-text">No Utilities record for this batch yet.</p>{% endif %}
+
+    <h4 class="report-section">Admin / Work Force</h4>
+    {% if admin %}
+    <div class="report-grid">
+        <div><span>Operating Labor (No.)</span><strong>{{ admin.operating_labor }}</strong></div>
+        <div><span>Boiling Operator (No.)</span><strong>{{ admin.boiling_operator }}</strong></div>
+    </div>
+    {% else %}<p class="muted-text">No Admin record for this batch yet.</p>{% endif %}
+
+    <p class="report-note">
+        Note: Total Yield is obtained from Net Input (Gross Input − Sorting Waste) &amp; Total Production.
+    </p>
+</body>
+</html> 

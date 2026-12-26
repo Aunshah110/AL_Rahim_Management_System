@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Store Manager - Al-Rahim Agri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
+                <h3>AL-RAHIM AGRI</h3>
+            </div>
+            <nav class="nav-links">
+                <a href="{{ url_for('user_dashboard') }}">My Dashboard</a>
+                <a href="{{ url_for('store_enter') }}">Enter Details</a>
+                <a href="{{ url_for('store_records') }}" >View Records</a>
+                <a href="{{ url_for('user_profile') }}">Profile & Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+            </nav>
+            <div class="user-badge">
+                <p><strong>{{ session['full_name'] }}</strong></p>
+                <span>ID: {{ session['user_id'] }} | {{ session['role'] }}</span>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-header">
+                <h1>Store Records</h1>
+                <p class="subtitle">Select a Batch No. to view and edit store materials.</p>
+            </header>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <div class="card" style="margin-bottom: 25px;">
+                <h3>Select Batch</h3>
+                <form method="GET" action="{{ url_for('store_records') }}" class="form-grid">
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label>Batch No.</label>
+                        <select name="batch" onchange="this.form.submit()" {% if not batches %}disabled{% endif %}>
+                            <option value="" disabled {% if not selected_batch_id %}selected{% endif %}>
+                                {% if batches %}-- Choose a Batch --{% else %}No batches available{% endif %}
+                            </option>
+                            {% for b in batches %}
+                                <option value="{{ b.id }}" {% if b.id|string == selected_batch_id %}selected{% endif %}>
+                                    {{ b.batch_no }} — {{ b.product_type }} ({{ b.production_date }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </form>
+            </div>
+
+            {% if record %}
+            <div class="card" style="margin-bottom: 25px;">
+                <div class="records-header">
+                    <h3>Store Summary — <span class="badge">{{ record.batch_no }}</span></h3>
+                    <a href="{{ url_for('store_records') }}" class="btn btn-secondary btn-sm">Clear Selection</a>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="data-table record-table">
+                        <tbody>
+                            <tr><th colspan="4" class="section-header">Batch Information</th></tr>
+                            <tr>
+                                <th>Batch No.</th><td>{{ record.batch_no }}</td>
+                                <th>Product Type</th><td>{{ record.product_type }}</td>
+                            </tr>
+                            <tr>
+                                <th>Production Date</th><td>{{ record.production_date }}</td>
+                                <th>Recorded By</th><td>{{ record.created_by }}</td>
+                            </tr>
+
+                            <tr><th colspan="4" class="section-header">Chemicals</th></tr>
+                            <tr>
+                                <th>Citric Acid (KG)</th><td>{{ record.citric_acid }}</td>
+                                <th>Ascorbic Acid (KG)</th><td>{{ record.ascorbic_acid }}</td>
+                            </tr>
+                            <tr>
+                                <th>Caustic Soda (KG)</th><td>{{ record.caustic_soda }}</td>
+                                <th>Nitric Acid (KG)</th><td>{{ record.nitric_acid }}</td>
+                            </tr>
+
+                            <tr><th colspan="4" class="section-header">Packaging</th></tr>
+                            <tr>
+                                <th>Drums (No.)</th><td>{{ record.drums }}</td>
+                                <th>Aseptic Bags Single Layer (220 L) (No.)</th><td>{{ record.aseptic_bags_single_layer }}</td>
+                            </tr>
+                            <tr>
+                                <th>Polythene Bags (KG)</th><td>{{ record.polythene_bags }}</td>
+                                <th>Sample Bags (2.5 L) (No.)</th><td>{{ record.sample_bags_2_5_l }}</td>
+                            </tr>
+                            <tr>
+                                <th>Sample Bags (3 L) (No.)</th><td>{{ record.sample_bags_3_l }}</td>
+                                <th>Wooden Pallets (No.)</th><td>{{ record.wooden_pallets }}</td>
+                            </tr>
+                            <tr>
+                                <th>Drum Wrapping (Roll)</th><td>{{ record.drum_wrapping }}</td>
+                                <th>Shrink Wrapping (Roll)</th><td>{{ record.shrink_wrapping }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <form method="POST" action="{{ url_for('store_records') }}" class="card">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="batch_id" value="{{ record.batch_id }}">
+
+                <div class="records-header">
+                    <h3>Edit Store Details</h3>
+                </div>
+
+                <h4 class="form-section-title">Chemicals</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Citric Acid (KG) *</label><input type="number" step="0.01" min="0" name="citric_acid" value="{{ record.citric_acid }}" required></div>
+                    <div class="form-group"><label>Ascorbic Acid (KG) *</label><input type="number" step="0.01" min="0" name="ascorbic_acid" value="{{ record.ascorbic_acid }}" required></div>
+                    <div class="form-group"><label>Caustic Soda (KG) *</label><input type="number" step="0.01" min="0" name="caustic_soda" value="{{ record.caustic_soda }}" required></div>
+                    <div class="form-group"><label>Nitric Acid (KG) *</label><input type="number" step="0.01" min="0" name="nitric_acid" value="{{ record.nitric_acid }}" required></div>
+                </div>
+
+                <h4 class="form-section-title">Packaging</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Drums (No.) *</label><input type="number" step="0.01" min="0" name="drums" value="{{ record.drums }}" required></div>
+                    <div class="form-group"><label>Aseptic Bags Single Layer (220 L) (No.) *</label><input type="number" step="0.01" min="0" name="aseptic_bags_single_layer" value="{{ record.aseptic_bags_single_layer }}" required></div>
+                    <div class="form-group"><label>Polythene Bags (KG) *</label><input type="number" step="0.01" min="0" name="polythene_bags" value="{{ record.polythene_bags }}" required></div>
+                    <div class="form-group"><label>Sample Bags (2.5 L) (No.) *</label><input type="number" step="0.01" min="0" name="sample_bags_2_5_l" value="{{ record.sample_bags_2_5_l }}" required></div>
+                    <div class="form-group"><label>Sample Bags (3 L) (No.) *</label><input type="number" step="0.01" min="0" name="sample_bags_3_l" value="{{ record.sample_bags_3_l }}" required></div>
+                    <div class="form-group"><label>Wooden Pallets (No.) *</label><input type="number" step="0.01" min="0" name="wooden_pallets" value="{{ record.wooden_pallets }}" required></div>
+                    <div class="form-group"><label>Drum Wrapping (Roll) *</label><input type="number" step="0.01" min="0" name="drum_wrapping" value="{{ record.drum_wrapping }}" required></div>
+                    <div class="form-group"><label>Shrink Wrapping (Roll) *</label><input type="number" step="0.01" min="0" name="shrink_wrapping" value="{{ record.shrink_wrapping }}" required></div>
+                </div>
+
+                <div class="form-actions" style="margin-top:20px;">
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+            {% elif selected_batch_id %}
+                <div class="card"><p style="color: var(--muted);">No store record found for the selected batch.</p></div>
+            {% else %}
+                <div class="card">
+                    <p style="color: var(--muted);">
+                        {% if batches %}Please select a Batch No. from the dropdown to view its details.
+                        {% else %}No production batches have been recorded yet.{% endif %}
+                    </p>
+                </div>
+            {% endif %}
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Material Consumption Report</title>
+    <style>
+        @page { size: A4 landscape; margin: 10mm 8mm; }
+        * { box-sizing: border-box; margin: 0; padding: 0;
+            font-family: 'Segoe UI', Arial, sans-serif; }
+        body { color: #263238; font-size: 7.2pt; }
+        .report-header { display: flex; align-items: center; gap: 12px;
+            border-bottom: 2px solid #1b5e20; padding-bottom: 8px; margin-bottom: 10px; }
+        .report-header img { width: 50px; height: 50px; }
+        .report-header h2 { color: #1b5e20; font-size: 12pt; }
+        .report-header p { color: #607d8b; font-size: 8pt; margin-top: 2px; }
+        .meta { font-size: 8pt; margin-bottom: 8px; color: #455a64; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #cfd8dc; padding: 3px 4px; text-align: center;
+            vertical-align: middle; word-break: break-word; }
+        thead th { background: #1b5e20; color: #fff; font-size: 6.5pt; font-weight: 700; }
+        thead tr:first-child th { background: #fbc02d; color: #263238; }
+        tbody td { font-size: 6.8pt; }
+        tr.total-row td { background: #f1f8e9; font-weight: 700; }
+        .note { margin-top: 10px; font-size: 6.8pt; color: #607d8b; font-style: italic; }
+    </style>
+</head>
+<body>
+    <div class="report-header">
+        {% if logo_url %}
+        <img src="{{ logo_url }}" alt="Logo">
+        {% endif %}
+        <div>
+            <h2>AL-RAHIM AGRI PROCESSING PVT. LTD.</h2>
+            <p>Material Consumption Data Sheet 2025-2026</p>
+        </div>
+    </div>
+    <div class="meta">
+        <strong>Report Range:</strong> {{ date_from or '—' }} to {{ date_to or '—' }}
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th rowspan="2">No</th>
+                <th rowspan="2">Product</th>
+                <th rowspan="2">Batch</th>
+                <th rowspan="2">Date</th>
+                <th colspan="8">Raw Fruit Balance</th>
+                <th colspan="8">Production Material Consumption</th>
+                <th colspan="4">Chemical Consumption</th>
+                <th colspan="3">Utilities</th>
+                <th colspan="2">Work Force</th>
+            </tr>
+            <tr>
+                <th>Raw Fruit (kg)</th>
+                <th>Sorting (kg)</th>
+                <th>Crushing Waste (kg)</th>
+                <th>Tent. Process Waste (kg)</th>
+                <th>Total Waste (kg)</th>
+                <th>Net Input (kg)</th>
+                <th>Total Production (kg)</th>
+                <th>Yield %</th>
+
+                <th>Metal Drums</th>
+                <th>Aseptic Bags</th>
+                <th>Sample Bags</th>
+                <th>Wooden Pallets</th>
+                <th>Shrink Roll</th>
+                <th>Plastic Wrapping</th>
+                <th>Poly Bags (kg)</th>
+                <th>Total Plastic (kg)</th>
+
+                <th>Citric Acid</th>
+                <th>Ascorbic Acid</th>
+                <th>Caustic Soda</th>
+                <th>Nitric Acid</th>
+
+                <th>Electricity</th>
+                <th>Furnace Oil</th>
+                <th>Diesel</th>
+
+                <th>Boiler Staff</th>
+                <th>Operating Labour</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ r.product_type }}</td>
+                <td>{{ r.batch_no }}</td>
+                <td>{{ r.production_date }}</td>
+                <td>{{ '%.2f'|format(r.gross) }}</td>
+                <td>{{ '%.2f'|format(r.sorted) }}</td>
+                <td>{{ '%.2f'|format(r.cw) }}</td>
+                <td>{{ '%.2f'|format(r.tpw) }}</td>
+                <td>{{ '%.2f'|format(r.total_waste) }}</td>
+                <td>{{ '%.2f'|format(r.net_input) }}</td>
+                <td>{{ '%.2f'|format(r.total_production) }}</td>
+                <td>{{ '%.2f'|format(r.yield_pct) }}%</td>
+
+                <td>{{ r.drums }}</td>
+                <td>{{ r.aseptic_bags }}</td>
+                <td>{{ r.sample_bags_2_5 + r.sample_bags_3 }}</td>
+                <td>{{ r.wooden_pallets }}</td>
+                <td>{{ r.shrink_roll }}</td>
+                <td>{{ r.plastic_wrapping }}</td>
+                <td>{{ r.poly_bags }}</td>
+                <td>{{ '%.2f'|format(r.plastic_wrapping + r.poly_bags) }}</td>
+
+                <td>{{ r.citric }}</td>
+                <td>{{ r.ascorbic }}</td>
+                <td>{{ r.caustic }}</td>
+                <td>{{ r.nitric }}</td>
+
+                <td>{{ r.electricity }}</td>
+                <td>{{ r.furnace_oil }}</td>
+                <td>{{ r.diesel }}</td>
+
+                <td>{{ r.boiler_staff }}</td>
+                <td>{{ r.operating_labour }}</td>
+            </tr>
+            {% endfor %}
+            {% if totals %}
+            <tr class="total-row">
+                <td colspan="4">Total ({{ rows|length }} batches)</td>
+                <td>{{ '%.2f'|format(totals.gross) }}</td>
+                <td>{{ '%.2f'|format(totals.sorted) }}</td>
+                <td>{{ '%.2f'|format(totals.cw) }}</td>
+                <td>{{ '%.2f'|format(totals.tpw) }}</td>
+                <td>{{ '%.2f'|format(totals.total_waste) }}</td>
+                <td>{{ '%.2f'|format(totals.net_input) }}</td>
+                <td>{{ '%.2f'|format(totals.total_production) }}</td>
+                <td>{{ '%.2f'|format(totals.yield_pct) }}%</td>
+
+                <td>{{ totals.drums }}</td>
+                <td>{{ totals.aseptic_bags }}</td>
+                <td>{{ totals.sample_bags_2_5 + totals.sample_bags_3 }}</td>
+                <td>{{ totals.wooden_pallets }}</td>
+                <td>{{ totals.shrink_roll }}</td>
+                <td>{{ totals.plastic_wrapping }}</td>
+                <td>{{ totals.poly_bags }}</td>
+                <td>{{ '%.2f'|format(totals.plastic_wrapping + totals.poly_bags) }}</td>
+
+                <td>{{ totals.citric }}</td>
+                <td>{{ totals.ascorbic }}</td>
+                <td>{{ totals.caustic }}</td>
+                <td>{{ totals.nitric }}</td>
+
+                <td>{{ totals.electricity }}</td>
+                <td>{{ totals.furnace_oil }}</td>
+                <td>{{ totals.diesel }}</td>
+
+                <td>{{ totals.boiler_staff }}</td>
+                <td>{{ totals.operating_labour }}</td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+
+    <p class="note">
+        Note: Total Yield is obtained from Net Input (Gross Input − Sorting Waste) &amp; Total Production.
+    </p>
+</body>
+</html>

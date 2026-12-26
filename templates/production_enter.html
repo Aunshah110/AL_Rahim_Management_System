@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Production Manager - Al-Rahim Agri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
+                <h3>AL-RAHIM AGRI</h3>
+            </div>
+            <nav class="nav-links">
+                <a href="{{ url_for('user_dashboard') }}">My Dashboard</a>
+                <a href="{{ url_for('production_enter') }}" >Enter Batch Details</a>
+                <a href="{{ url_for('production_records') }}">View Records</a>
+                <a href="{{ url_for('production_report') }}" >Batch Reports</a>
+                <a href="{{ url_for('production_statistics') }}">Statistics &amp; Reports</a>
+                <a href="{{ url_for('production_insights') }}">Insights &amp; Graphs</a>
+                <a href="{{ url_for('user_profile') }}">Profile & Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+            </nav>
+            <div class="user-badge">
+                <p><strong>{{ session['full_name'] }}</strong></p>
+                <span>ID: {{ session['user_id'] }} | {{ session['role'] }}</span>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-header">
+                <h1>Production Batch Entry</h1>
+                <p class="subtitle">Create the batch header first, then enter its full production details.</p>
+            </header>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- ============ STEP 1: CREATE BATCH HEADER ============ -->
+            <form method="POST" action="{{ url_for('production_enter') }}" class="card" style="margin-bottom:25px;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="records-header">
+                    <h3>Step 1 — Create Batch Header</h3>
+                </div>
+
+                <h4 class="form-section-title">Product &amp; Batch Information</h4>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Product Type *</label>
+                        <select name="product_type" required>
+                            <option value="" disabled selected>Select Product</option>
+                            {% for pt in product_types %}
+                                <option value="{{ pt }}">{{ pt }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Batch No. *</label>
+                        <input type="text" name="batch_no" required placeholder="e.g., TU-10">
+                    </div>
+                    <div class="form-group">
+                        <label>Drum Type *</label>
+                        <input type="text" name="drum_type" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Party *</label>
+                        <input type="text" name="party" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Production Date *</label>
+                        <input type="date" name="production_date" required>
+                    </div>
+                </div>
+
+                <div class="form-actions" style="margin-top:20px;">
+                    <button type="submit" class="btn btn-primary">Save Batch Info</button>
+                </div>
+            </form>
+
+            <!-- ============ STEP 2: ENTER BATCH DETAILS ============ -->
+            <form method="POST" action="{{ url_for('production_details_save') }}" class="card">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="records-header">
+                    <h3>Step 2 — Enter Batch Details</h3>
+                </div>
+
+                <h4 class="form-section-title">Select Batch</h4>
+                <div class="form-grid">
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label>Batch No. *</label>
+                        <select name="batch_no" id="batch_no" required {% if not my_batches %}disabled{% endif %}>
+                            <option value="" disabled {% if not request.args.get('batch') %}selected{% endif %}>
+                                {% if my_batches %}-- Select Batch --{% else %}No batches created yet{% endif %}
+                            </option>
+                            {% for b in my_batches %}
+                                <option value="{{ b }}" {% if b == request.args.get('batch') %}selected{% endif %}>{{ b }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <h4 class="form-section-title">Quality Parameters</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Brix *</label><input type="number" step="0.01" name="brix" required></div>
+                    <div class="form-group"><label>pH *</label><input type="number" step="0.01" name="ph" required></div>
+                    <div class="form-group"><label>Acidity *</label><input type="number" step="0.01" name="acidity" required></div>
+                    <div class="form-group"><label>Color *</label><input type="number" step="0.01" name="color" required></div>
+                    <div class="form-group"><label>Consistency *</label><input type="number" step="0.01" name="consistency" required></div>
+                    <div class="form-group"><label>Avg Brix Raw Fruit *</label><input type="number" step="0.01" name="avg_brix_raw_fruit" required></div>
+                </div>
+
+                <h4 class="form-section-title">Crushing &amp; Filling Times</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Crushing Started *</label><input type="datetime-local" name="crushing_start" id="crushing_start" required></div>
+                    <div class="form-group"><label>Crushing Stopped *</label><input type="datetime-local" name="crushing_stop" id="crushing_stop" required></div>
+                    <div class="form-group"><label>Total Crushing Time</label><input type="text" id="total_crushing_time" readonly placeholder="HH:MM:SS"></div>
+                    <div class="form-group"><label>Filling Started *</label><input type="datetime-local" name="filling_start" id="filling_start" required></div>
+                    <div class="form-group"><label>Filling Completed *</label><input type="datetime-local" name="filling_end" id="filling_end" required></div>
+                    <div class="form-group"><label>Total Filling Time</label><input type="text" id="total_filling_time" readonly placeholder="HH:MM:SS"></div>
+                </div>
+
+                <h4 class="form-section-title">Output Quantities</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Aseptic Quantity * (×220)</label><input type="number" min="0" name="aseptic_qty" id="aseptic_qty" required></div>
+                    <div class="form-group"><label>Aseptic Total</label><input type="number" id="aseptic_total" readonly></div>
+                    <div class="form-group"><label>Non-Aseptic Quantity * (×200)</label><input type="number" min="0" name="non_aseptic_qty" id="non_aseptic_qty" required></div>
+                    <div class="form-group"><label>Non-Aseptic Total</label><input type="number" id="non_aseptic_total" readonly></div>
+                    <div class="form-group"><label>Sample Packing *</label><input type="number" min="1" name="sample_packing" id="sample_packing" value="1" required></div>
+                    <div class="form-group"><label>Sample Quantity *</label><input type="number" min="0" name="sample_qty" id="sample_qty" required></div>
+                    <div class="form-group"><label>Sample Total</label><input type="number" id="sample_total" readonly></div>
+                    <div class="form-group"><label><strong>Total Production</strong></label><input type="number" id="total_production" readonly></div>
+                    <div class="form-group"><label>H.B Quantity (optional)</label><input type="number" min="0" name="hb_qty"></div>
+                    <div class="form-group"><label>C.B Quantity (optional)</label><input type="number" min="0" name="cb_qty"></div>
+                </div>
+
+                <div class="form-actions" style="margin-top:20px;">
+                    <button type="submit" class="btn btn-primary" {% if not my_batches %}disabled{% endif %}>Save Batch Details</button>
+                </div>
+            </form>
+        </main>
+    </div>
+
+    <script>
+        function diffHMS(startId, endId, outId) {
+            const s = document.getElementById(startId).value;
+            const e = document.getElementById(endId).value;
+            const out = document.getElementById(outId);
+            if (!s || !e) { out.value = ''; return; }
+            const ms = new Date(e) - new Date(s);
+            if (isNaN(ms) || ms < 0) { out.value = 'Invalid'; return; }
+            const total = Math.floor(ms / 1000);
+            out.value = [Math.floor(total/3600), Math.floor((total%3600)/60), total%60]
+                        .map(n => String(n).padStart(2,'0')).join(':');
+        }
+
+        function recalc() {
+            const aq = parseInt(document.getElementById('aseptic_qty').value || '0', 10);
+            const nq = parseInt(document.getElementById('non_aseptic_qty').value || '0', 10);
+            const sp = parseInt(document.getElementById('sample_packing').value || '1', 10);
+            const sq = parseInt(document.getElementById('sample_qty').value || '0', 10);
+            const aT = aq * 220, nT = nq * 200, sT = sq * (sp > 0 ? sp : 1);
+            document.getElementById('aseptic_total').value = aT;
+            document.getElementById('non_aseptic_total').value = nT;
+            document.getElementById('sample_total').value = sT;
+            document.getElementById('total_production').value = aT + nT + sT;
+        }
+
+        ['crushing_start','crushing_stop'].forEach(id =>
+            document.getElementById(id).addEventListener('input', () => diffHMS('crushing_start','crushing_stop','total_crushing_time')));
+        ['filling_start','filling_end'].forEach(id =>
+            document.getElementById(id).addEventListener('input', () => diffHMS('filling_start','filling_end','total_filling_time')));
+        ['aseptic_qty','non_aseptic_qty','sample_packing','sample_qty'].forEach(id =>
+            document.getElementById(id).addEventListener('input', recalc));
+    </script>
+</body>
+</html>

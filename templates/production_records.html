@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Production Manager - Al-Rahim Agri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
+                <h3>AL-RAHIM AGRI</h3>
+            </div>
+            <nav class="nav-links">
+                <a href="{{ url_for('user_dashboard') }}">My Dashboard</a>
+                <a href="{{ url_for('production_enter') }}">Enter Batch Details</a>
+                <a href="{{ url_for('production_records') }}">View Records</a>
+                <a href="{{ url_for('production_report') }}">Batch Reports</a>
+                <a href="{{ url_for('production_statistics') }}">Statistics &amp; Reports</a>
+                <a href="{{ url_for('production_insights') }}">Insights &amp; Graphs</a>
+                <a href="{{ url_for('user_profile') }}">Profile & Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+            </nav>
+            <div class="user-badge">
+                <p><strong>{{ session['full_name'] }}</strong></p>
+                <span>ID: {{ session['user_id'] }} | {{ session['role'] }}</span>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-header">
+                <h1>Production Records</h1>
+                <p class="subtitle">Select a Batch No. to view and edit complete details across all departments.</p>
+            </header>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- Batch Selector -->
+            <div class="card" style="margin-bottom: 25px;">
+                <h3>Select Batch</h3>
+                <form method="GET" action="{{ url_for('production_records') }}" class="form-grid">
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label>Batch No.</label>
+                        <select name="batch" onchange="this.form.submit()" {% if not batch_options %}disabled{% endif %}>
+                            <option value="" disabled {% if not selected_batch_no %}selected{% endif %}>
+                                {% if batch_options %}-- Choose a Batch --{% else %}No batches available{% endif %}
+                            </option>
+                            {# FIX: dropdown now shows batch_no + product type + production date #}
+                            {% for b in batch_options %}
+                                <option value="{{ b.batch_no }}" {% if b.batch_no == selected_batch_no %}selected{% endif %}>
+                                    {{ b.batch_no }} — {{ b.product_type }} ({{ b.production_date }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </form>
+            </div>
+
+            {% if record %}
+            <!-- ============ READ-ONLY SUMMARY TABLE ============ -->
+            <div class="card" style="margin-bottom: 25px;">
+                <div class="records-header">
+                    <h3>Batch Summary — <span class="badge">{{ record.batch_no }}</span></h3>
+                    <a href="{{ url_for('production_records') }}" class="btn btn-secondary btn-sm">Clear Selection</a>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="data-table record-table">
+                        <tbody>
+                            <tr><th colspan="4" class="section-header">Product &amp; Batch Information</th></tr>
+                            <tr>
+                                <th>Batch No.</th><td>{{ record.batch_no }}</td>
+                                <th>Product Type</th><td>{{ record.product_type }}</td>
+                            </tr>
+                            <tr>
+                                <th>Drum Type</th><td>{{ record.drum_type }}</td>
+                                <th>Party</th><td>{{ record.party }}</td>
+                            </tr>
+                            <tr>
+                                <th>Production Date</th><td>{{ record.production_date }}</td>
+                                <th>Created By</th><td>{{ record.created_by }}</td>
+                            </tr>
+
+                            <tr><th colspan="4" class="section-header">Quality Parameters</th></tr>
+                            <tr>
+                                <th>Brix</th><td>{{ record.brix if record.brix is not none else '—' }}</td>
+                                <th>pH</th><td>{{ record.ph if record.ph is not none else '—' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Acidity</th><td>{{ record.acidity if record.acidity is not none else '—' }}</td>
+                                <th>Color</th><td>{{ record.color if record.color is not none else '—' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Consistency</th><td>{{ record.consistency if record.consistency is not none else '—' }}</td>
+                                <th>Avg Brix Raw Fruit</th><td>{{ record.avg_brix_raw_fruit if record.avg_brix_raw_fruit is not none else '—' }}</td>
+                            </tr>
+
+                            <tr><th colspan="4" class="section-header">Crushing &amp; Filling Times</th></tr>
+                            {# FIX: guard every .strftime against None #}
+                            <tr>
+                                <th>Crushing Started</th>
+                                <td>{{ record.crushing_start.strftime('%Y-%m-%d %H:%M') if record.crushing_start else '—' }}</td>
+                                <th>Crushing Stopped</th>
+                                <td>{{ record.crushing_stop.strftime('%Y-%m-%d %H:%M') if record.crushing_stop else '—' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Total Crushing Time</th>
+                                <td>{{ record.total_crushing_time if record.total_crushing_time else '—' }}</td>
+                                <th>Filling Started</th>
+                                <td>{{ record.filling_start.strftime('%Y-%m-%d %H:%M') if record.filling_start else '—' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Filling Completed</th>
+                                <td>{{ record.filling_end.strftime('%Y-%m-%d %H:%M') if record.filling_end else '—' }}</td>
+                                <th>Total Filling Time</th>
+                                <td>{{ record.total_filling_time if record.total_filling_time else '—' }}</td>
+                            </tr>
+
+                            <tr><th colspan="4" class="section-header">Output Quantities</th></tr>
+                            <tr>
+                                <th>Aseptic Quantity</th><td>{{ record.aseptic_qty if record.aseptic_qty is not none else '—' }}</td>
+                                <th>Aseptic Total (×220)</th><td>{{ record.aseptic_total if record.aseptic_total is not none else '—' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Non-Aseptic Quantity</th><td>{{ record.non_aseptic_qty if record.non_aseptic_qty is not none else '—' }}</td>
+                                <th>Non-Aseptic Total (×200)</th><td>{{ record.non_aseptic_total if record.non_aseptic_total is not none else '—' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Sample Packing</th><td>{{ record.sample_packing if record.sample_packing is not none else '—' }}</td>
+                                <th>Sample Quantity</th><td>{{ record.sample_qty if record.sample_qty is not none else '—' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Sample Total</th><td>{{ record.sample_total if record.sample_total is not none else '—' }}</td>
+                                <th>Total Production</th><td><strong>{{ record.total_production if record.total_production is not none else '—' }}</strong></td>
+                            </tr>
+                            <tr>
+                                <th>H.B Quantity</th><td>{{ record.hb_qty if record.hb_qty is not none else '—' }}</td>
+                                <th>C.B Quantity</th><td>{{ record.cb_qty if record.cb_qty is not none else '—' }}</td>
+                            </tr>
+
+                            <tr><th colspan="4" class="section-header">Weight Manager Details</th></tr>
+                            {% if weight %}
+                            <tr>
+                                <th>Gross Input</th><td>{{ weight.gross_input }}</td>
+                                <th>Sorted Tomato</th><td>{{ weight.sorted_tomato }}</td>
+                            </tr>
+                            <tr>
+                                <th>Crushing Waste</th><td>{{ weight.crushing_waste }}</td>
+                                <th>Tentative Process Waste</th><td>{{ weight.tentative_process_waste }}</td>
+                            </tr>
+                            <tr>
+                                <th>Other Waste</th><td>{{ weight.other_waste }}</td>
+                                <th>Total Waste</th><td>{{ weight.total_waste }}</td>
+                            </tr>
+                            <tr>
+                                <th>Net Input</th><td>{{ weight.net_input }}</td>
+                                <th>Waste % of Gross Input</th><td>{{ weight.waste_percent }} %</td>
+                            </tr>
+                            <tr>
+                                <th>Net Input % of Gross Input</th>
+                                <td colspan="3"><strong>{{ weight.net_percent }} %</strong></td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4" style="color: var(--muted); text-align:center;">No Weight Manager record for this batch yet.</td></tr>
+                            {% endif %}
+
+                            <tr><th colspan="4" class="section-header">Store Manager Details</th></tr>
+                            {% if store %}
+                            <tr>
+                                <th>Citric Acid (KG)</th><td>{{ store.citric_acid }}</td>
+                                <th>Ascorbic Acid (KG)</th><td>{{ store.ascorbic_acid }}</td>
+                            </tr>
+                            <tr>
+                                <th>Caustic Soda (KG)</th><td>{{ store.caustic_soda }}</td>
+                                <th>Nitric Acid (KG)</th><td>{{ store.nitric_acid }}</td>
+                            </tr>
+                            <tr>
+                                <th>Drums (No.)</th><td>{{ store.drums }}</td>
+                                <th>Aseptic Bags Single Layer (220 L) (No.)</th><td>{{ store.aseptic_bags_single_layer }}</td>
+                            </tr>
+                            <tr>
+                                <th>Polythene Bags (KG)</th><td>{{ store.polythene_bags }}</td>
+                                <th>Sample Bags (2.5 L) (No.)</th><td>{{ store.sample_bags_2_5_l }}</td>
+                            </tr>
+                            <tr>
+                                <th>Sample Bags (3 L) (No.)</th><td>{{ store.sample_bags_3_l }}</td>
+                                <th>Wooden Pallets (No.)</th><td>{{ store.wooden_pallets }}</td>
+                            </tr>
+                            <tr>
+                                <th>Drum Wrapping (Roll)</th><td>{{ store.drum_wrapping }}</td>
+                                <th>Shrink Wrapping (Roll)</th><td>{{ store.shrink_wrapping }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4" style="color: var(--muted); text-align:center;">No Store Manager record for this batch yet.</td></tr>
+                            {% endif %}
+
+                            <tr><th colspan="4" class="section-header">Admin Details</th></tr>
+                            {% if admin %}
+                            <tr>
+                                <th>Operating Labor (No.)</th><td>{{ admin.operating_labor }}</td>
+                                <th>Boiling Operator (No.)</th><td>{{ admin.boiling_operator }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4" style="color: var(--muted); text-align:center;">No Admin record for this batch yet.</td></tr>
+                            {% endif %}
+
+                            <tr><th colspan="4" class="section-header">Utilities Manager Details</th></tr>
+                            {% if utilities %}
+                            <tr>
+                                <th>Electricity (units)</th><td>{{ utilities.electricity_units }}</td>
+                                <th>Furnace Oil (liters)</th><td>{{ utilities.furnace_oil_liters }}</td>
+                            </tr>
+                            <tr>
+                                <th>Diesel (liters)</th><td colspan="3">{{ utilities.diesel_liters }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4" style="color: var(--muted); text-align:center;">No Utilities Manager record for this batch yet.</td></tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ============ EDITABLE FORM ============ -->
+            <form method="POST" action="{{ url_for('production_record_update') }}" class="card">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="batch_no" value="{{ record.batch_no }}">
+
+                <div class="records-header"><h3>Edit Batch Details</h3></div>
+
+                <h4 class="form-section-title">Product &amp; Batch</h4>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Product Type *</label>
+                        <select name="product_type" required>
+                            {% for pt in product_types %}
+                                <option value="{{ pt }}" {% if record.product_type == pt %}selected{% endif %}>{{ pt }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Drum Type *</label><input type="text" name="drum_type" value="{{ record.drum_type or '' }}" required></div>
+                    <div class="form-group"><label>Party *</label><input type="text" name="party" value="{{ record.party or '' }}" required></div>
+                    <div class="form-group"><label>Production Date *</label><input type="date" name="production_date" value="{{ record.production_date.strftime('%Y-%m-%d') if record.production_date else '' }}" required></div>
+                </div>
+
+                <h4 class="form-section-title">Quality Parameters</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Brix *</label><input type="number" step="0.01" name="brix" value="{{ record.brix if record.brix is not none else '' }}" required></div>
+                    <div class="form-group"><label>pH *</label><input type="number" step="0.01" name="ph" value="{{ record.ph if record.ph is not none else '' }}" required></div>
+                    <div class="form-group"><label>Acidity *</label><input type="number" step="0.01" name="acidity" value="{{ record.acidity if record.acidity is not none else '' }}" required></div>
+                    <div class="form-group"><label>Color *</label><input type="number" step="0.01" name="color" value="{{ record.color if record.color is not none else '' }}" required></div>
+                    <div class="form-group"><label>Consistency *</label><input type="number" step="0.01" name="consistency" value="{{ record.consistency if record.consistency is not none else '' }}" required></div>
+                    <div class="form-group"><label>Avg Brix Raw Fruit *</label><input type="number" step="0.01" name="avg_brix_raw_fruit" value="{{ record.avg_brix_raw_fruit if record.avg_brix_raw_fruit is not none else '' }}" required></div>
+                </div>
+
+                <h4 class="form-section-title">Crushing &amp; Filling Times</h4>
+                <div class="form-grid">
+                    {# FIX: default to '' when NULL so datetime-local doesn't error #}
+                    <div class="form-group"><label>Crushing Started *</label><input type="datetime-local" name="crushing_start" id="crushing_start" value="{{ record.crushing_start.strftime('%Y-%m-%dT%H:%M') if record.crushing_start else '' }}" required></div>
+                    <div class="form-group"><label>Crushing Stopped *</label><input type="datetime-local" name="crushing_stop" id="crushing_stop" value="{{ record.crushing_stop.strftime('%Y-%m-%dT%H:%M') if record.crushing_stop else '' }}" required></div>
+                    <div class="form-group"><label>Total Crushing Time</label><input type="text" id="total_crushing_time" value="{{ record.total_crushing_time or '' }}" readonly></div>
+                    <div class="form-group"><label>Filling Started *</label><input type="datetime-local" name="filling_start" id="filling_start" value="{{ record.filling_start.strftime('%Y-%m-%dT%H:%M') if record.filling_start else '' }}" required></div>
+                    <div class="form-group"><label>Filling Completed *</label><input type="datetime-local" name="filling_end" id="filling_end" value="{{ record.filling_end.strftime('%Y-%m-%dT%H:%M') if record.filling_end else '' }}" required></div>
+                    <div class="form-group"><label>Total Filling Time</label><input type="text" id="total_filling_time" value="{{ record.total_filling_time or '' }}" readonly></div>
+                </div>
+
+                <h4 class="form-section-title">Output Quantities</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Aseptic Quantity * (×220)</label><input type="number" min="0" name="aseptic_qty" id="aseptic_qty" value="{{ record.aseptic_qty if record.aseptic_qty is not none else 0 }}" required></div>
+                    <div class="form-group"><label>Aseptic Total</label><input type="number" id="aseptic_total" value="{{ record.aseptic_total if record.aseptic_total is not none else 0 }}" readonly></div>
+                    <div class="form-group"><label>Non-Aseptic Quantity * (×200)</label><input type="number" min="0" name="non_aseptic_qty" id="non_aseptic_qty" value="{{ record.non_aseptic_qty if record.non_aseptic_qty is not none else 0 }}" required></div>
+                    <div class="form-group"><label>Non-Aseptic Total</label><input type="number" id="non_aseptic_total" value="{{ record.non_aseptic_total if record.non_aseptic_total is not none else 0 }}" readonly></div>
+                    <div class="form-group"><label>Sample Packing *</label><input type="number" min="1" name="sample_packing" id="sample_packing" value="{{ record.sample_packing if record.sample_packing is not none else 1 }}" required></div>
+                    <div class="form-group"><label>Sample Quantity *</label><input type="number" min="0" name="sample_qty" id="sample_qty" value="{{ record.sample_qty if record.sample_qty is not none else 0 }}" required></div>
+                    <div class="form-group"><label>Sample Total</label><input type="number" id="sample_total" value="{{ record.sample_total if record.sample_total is not none else 0 }}" readonly></div>
+                    <div class="form-group"><label><strong>Total Production</strong></label><input type="number" id="total_production" value="{{ record.total_production if record.total_production is not none else 0 }}" readonly></div>
+                    <div class="form-group"><label>H.B Quantity</label><input type="number" min="0" name="hb_qty" value="{{ record.hb_qty if record.hb_qty is not none else '' }}"></div>
+                    <div class="form-group"><label>C.B Quantity</label><input type="number" min="0" name="cb_qty" value="{{ record.cb_qty if record.cb_qty is not none else '' }}"></div>
+                </div>
+
+                <h4 class="form-section-title">Weight Manager Details</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Gross Input</label><input type="number" step="0.01" min="0" name="gross_input" id="gross_input" value="{{ weight.gross_input if weight else '' }}"></div>
+                    <div class="form-group"><label>Sorted Tomato</label><input type="number" step="0.01" min="0" name="sorted_tomato" value="{{ weight.sorted_tomato if weight else '' }}"></div>
+                    <div class="form-group"><label>Crushing Waste</label><input type="number" step="0.01" min="0" name="crushing_waste" id="crushing_waste" value="{{ weight.crushing_waste if weight else '' }}"></div>
+                    <div class="form-group"><label>Tentative Process Waste</label><input type="number" step="0.01" min="0" name="tentative_process_waste" id="tentative_process_waste" value="{{ weight.tentative_process_waste if weight else '' }}"></div>
+                    <div class="form-group"><label>Other Waste</label><input type="number" step="0.01" min="0" name="other_waste" id="other_waste" value="{{ weight.other_waste if weight else '' }}"></div>
+                    <div class="form-group"><label><strong>Total Waste</strong></label><input type="number" step="0.01" id="total_waste" value="{{ weight.total_waste if weight else '' }}" readonly></div>
+                    <div class="form-group"><label><strong>Net Input</strong></label><input type="number" step="0.01" id="net_input" value="{{ weight.net_input if weight else '' }}" readonly></div>
+                    <div class="form-group"><label><strong>Waste % of Gross Input</strong></label><input type="text" id="waste_percent" value="{{ (weight.waste_percent|string + ' %') if weight else '' }}" readonly></div>
+                    <div class="form-group"><label><strong>Net Input % of Gross Input</strong></label><input type="text" id="net_percent" value="{{ (weight.net_percent|string + ' %') if weight else '' }}" readonly></div>
+                </div>
+
+                <h4 class="form-section-title">Store Manager Details</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Citric Acid (KG)</label><input type="number" step="0.01" min="0" name="citric_acid" value="{{ store.citric_acid if store else '' }}"></div>
+                    <div class="form-group"><label>Ascorbic Acid (KG)</label><input type="number" step="0.01" min="0" name="ascorbic_acid" value="{{ store.ascorbic_acid if store else '' }}"></div>
+                    <div class="form-group"><label>Caustic Soda (KG)</label><input type="number" step="0.01" min="0" name="caustic_soda" value="{{ store.caustic_soda if store else '' }}"></div>
+                    <div class="form-group"><label>Nitric Acid (KG)</label><input type="number" step="0.01" min="0" name="nitric_acid" value="{{ store.nitric_acid if store else '' }}"></div>
+                    <div class="form-group"><label>Drums (No.)</label><input type="number" step="0.01" min="0" name="drums" value="{{ store.drums if store else '' }}"></div>
+                    <div class="form-group"><label>Aseptic Bags Single Layer (220 L) (No.)</label><input type="number" step="0.01" min="0" name="aseptic_bags_single_layer" value="{{ store.aseptic_bags_single_layer if store else '' }}"></div>
+                    <div class="form-group"><label>Polythene Bags (KG)</label><input type="number" step="0.01" min="0" name="polythene_bags" value="{{ store.polythene_bags if store else '' }}"></div>
+                    <div class="form-group"><label>Sample Bags (2.5 L) (No.)</label><input type="number" step="0.01" min="0" name="sample_bags_2_5_l" value="{{ store.sample_bags_2_5_l if store else '' }}"></div>
+                    <div class="form-group"><label>Sample Bags (3 L) (No.)</label><input type="number" step="0.01" min="0" name="sample_bags_3_l" value="{{ store.sample_bags_3_l if store else '' }}"></div>
+                    <div class="form-group"><label>Wooden Pallets (No.)</label><input type="number" step="0.01" min="0" name="wooden_pallets" value="{{ store.wooden_pallets if store else '' }}"></div>
+                    <div class="form-group"><label>Drum Wrapping (Roll)</label><input type="number" step="0.01" min="0" name="drum_wrapping" value="{{ store.drum_wrapping if store else '' }}"></div>
+                    <div class="form-group"><label>Shrink Wrapping (Roll)</label><input type="number" step="0.01" min="0" name="shrink_wrapping" value="{{ store.shrink_wrapping if store else '' }}"></div>
+                </div>
+
+                <h4 class="form-section-title">Admin Details</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Operating Labor (No.)</label><input type="number" min="0" step="1" name="operating_labor" value="{{ admin.operating_labor if admin else '' }}"></div>
+                    <div class="form-group"><label>Boiling Operator (No.)</label><input type="number" min="0" step="1" name="boiling_operator" value="{{ admin.boiling_operator if admin else '' }}"></div>
+                </div>
+
+                <h4 class="form-section-title">Utilities Manager Details</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Electricity (units)</label><input type="number" step="0.01" min="0" name="electricity_units" value="{{ utilities.electricity_units if utilities else '' }}"></div>
+                    <div class="form-group"><label>Furnace Oil (liters)</label><input type="number" step="0.01" min="0" name="furnace_oil_liters" value="{{ utilities.furnace_oil_liters if utilities else '' }}"></div>
+                    <div class="form-group"><label>Diesel (liters)</label><input type="number" step="0.01" min="0" name="diesel_liters" value="{{ utilities.diesel_liters if utilities else '' }}"></div>
+                </div>
+
+                <div class="form-actions" style="margin-top:20px;">
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+            {% elif selected_batch_no %}
+                <div class="card"><p style="color: var(--muted);">No record found for the selected batch.</p></div>
+            {% else %}
+                <div class="card">
+                    <p style="color: var(--muted);">
+                        {% if batch_options %}Please select a Batch No. from the dropdown to view its details.
+                        {% else %}No production batches have been recorded yet.{% endif %}
+                    </p>
+                </div>
+            {% endif %}
+        </main>
+    </div>
+
+    {% if record %}
+    <script>
+        function diffHMS(startId, endId, outId) {
+            const s = document.getElementById(startId).value;
+            const e = document.getElementById(endId).value;
+            const out = document.getElementById(outId);
+            if (!s || !e) { out.value = ''; return; }
+            const ms = new Date(e) - new Date(s);
+            if (isNaN(ms) || ms < 0) { out.value = 'Invalid'; return; }
+            const total = Math.floor(ms / 1000);
+            out.value = [Math.floor(total/3600), Math.floor((total%3600)/60), total%60]
+                        .map(n => String(n).padStart(2,'0')).join(':');
+        }
+
+        function recalcProduction() {
+            const aq = parseInt(document.getElementById('aseptic_qty').value || '0', 10);
+            const nq = parseInt(document.getElementById('non_aseptic_qty').value || '0', 10);
+            const sp = parseInt(document.getElementById('sample_packing').value || '1', 10);
+            const sq = parseInt(document.getElementById('sample_qty').value || '0', 10);
+            const aT = aq * 220, nT = nq * 200, sT = sq * (sp > 0 ? sp : 1);
+            document.getElementById('aseptic_total').value = aT;
+            document.getElementById('non_aseptic_total').value = nT;
+            document.getElementById('sample_total').value = sT;
+            document.getElementById('total_production').value = aT + nT + sT;
+        }
+
+        function recalcWeight() {
+            const gross = parseFloat(document.getElementById('gross_input').value || '0');
+            const cw = parseFloat(document.getElementById('crushing_waste').value || '0');
+            const tpw = parseFloat(document.getElementById('tentative_process_waste').value || '0');
+            const ow = parseFloat(document.getElementById('other_waste').value || '0');
+            const tw = cw + tpw + ow;
+            const ni = gross - tw;
+            document.getElementById('total_waste').value = tw.toFixed(2);
+            const niEl = document.getElementById('net_input');
+            niEl.value = ni.toFixed(2);
+            niEl.style.color = ni < 0 ? '#d32f2f' : '';
+            const wastePct = gross > 0 ? (tw / gross) * 100 : 0;
+            const netPct   = gross > 0 ? (ni / gross) * 100 : 0;
+            document.getElementById('waste_percent').value = wastePct.toFixed(2) + ' %';
+            document.getElementById('net_percent').value   = netPct.toFixed(2)   + ' %';
+        }
+
+        ['crushing_start','crushing_stop'].forEach(id =>
+            document.getElementById(id).addEventListener('input', () => diffHMS('crushing_start','crushing_stop','total_crushing_time')));
+        ['filling_start','filling_end'].forEach(id =>
+            document.getElementById(id).addEventListener('input', () => diffHMS('filling_start','filling_end','total_filling_time')));
+        ['aseptic_qty','non_aseptic_qty','sample_packing','sample_qty'].forEach(id =>
+            document.getElementById(id).addEventListener('input', recalcProduction));
+        ['gross_input','crushing_waste','tentative_process_waste','other_waste'].forEach(id =>
+            document.getElementById(id).addEventListener('input', recalcWeight));
+    </script>
+    {% endif %}
+</body>
+</html>

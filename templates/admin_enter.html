@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Al-Rahim Agri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
+                <h3>AL-RAHIM AGRI</h3>
+            </div>
+            <nav class="nav-links">
+                <a href="{{ url_for('user_dashboard') }}">📊 My Dashboard</a>
+                <a href="{{ url_for('admin_enter') }}" class="active">📝 Enter Details</a>
+                <a href="{{ url_for('admin_records') }}">📁 View Records</a>
+                <a href="{{ url_for('user_profile') }}">🔒 Profile & Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">🚪 Logout</a>
+            </nav>
+            <div class="user-badge">
+                <p><strong>{{ session['full_name'] }}</strong></p>
+                <span>ID: {{ session['user_id'] }} | {{ session['role'] }}</span>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-header">
+                <h1>Administration Entry</h1>
+                <p class="subtitle">Select a batch and enter labor details.</p>
+            </header>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <form method="POST" action="{{ url_for('admin_enter') }}" class="card">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <h3>Batch Selection</h3>
+                <div class="form-grid">
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label>Batch No. *</label>
+                        <select name="batch_id" id="batch_id" required {% if not batches %}disabled{% endif %}>
+                            <option value="" disabled selected>
+                                {% if batches %}-- Select Batch --{% else %}No batches available{% endif %}
+                            </option>
+                            {% for b in batches %}
+                                <option value="{{ b.id }}">
+                                    {{ b.batch_no }} — {{ b.product_type }} ({{ b.production_date }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div id="details-section" style="display:none;">
+                    <h3 style="margin-top:25px;">Labor Details</h3>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Operating Labor (No.) *</label>
+                            <input type="number" min="0" step="1" name="operating_labor" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Boiling Operator (No.) *</label>
+                            <input type="number" min="0" step="1" name="boiling_operator" required>
+                        </div>
+                    </div>
+
+                    <div class="form-actions" style="margin-top:20px;">
+                        <button type="submit" class="btn btn-primary">Save Admin Record</button>
+                    </div>
+                </div>
+            </form>
+        </main>
+    </div>
+
+    <script>
+        const batchSelect = document.getElementById('batch_id');
+        const detailsSection = document.getElementById('details-section');
+        function toggleDetails() {
+            detailsSection.style.display = batchSelect.value ? 'block' : 'none';
+        }
+        batchSelect.addEventListener('change', toggleDetails);
+        if (batchSelect.value) toggleDetails();
+    </script>
+</body>
+</html>

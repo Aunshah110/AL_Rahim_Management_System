@@ -25,8 +25,8 @@
                     <a href="{{ url_for('weight_enter') }}">Enter Details</a>
                     <a href="{{ url_for('weight_records') }}">View Records</a>
                 {% elif session['role'] == 'Utilities Manager' %}
-                    <a href="{{ url_for('electrical_enter') }}">Enter Details</a>
-                    <a href="{{ url_for('electrical_records') }}">View Records</a>
+                    <a href="{{ url_for('utilities_enter') }}">Enter Details</a>
+                    <a href="{{ url_for('utilities_records') }}">View Records</a>
                 {% elif session['role'] == 'Admin' %}
                     <a href="{{ url_for('admin_enter') }}">Enter Details</a>
                     <a href="{{ url_for('admin_records') }}">View Records</a>
@@ -37,10 +37,6 @@
                 <a href="{{ url_for('user_profile') }}">Profile & Password</a>
                 <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
             </nav> 
-            <div class="user-badge">
-                <p><strong>{{ session['full_name'] }}</strong></p>
-                <span>ID: {{ session['user_id'] }} | {{ session['role'] }}</span>
-            </div>
         </aside>
 
         <main class="main-content">

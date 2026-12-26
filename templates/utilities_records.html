@@ -15,8 +15,8 @@
             </div>
             <nav class="nav-links">
                 <a href="{{ url_for('user_dashboard') }}">My Dashboard</a>
-                <a href="{{ url_for('electrical_enter') }}">Enter Details</a>
-                <a href="{{ url_for('electrical_records') }}" >View Records</a>
+                <a href="{{ url_for('utilities_enter') }}">Enter Details</a>
+                <a href="{{ url_for('utilities_records') }}">View Records</a>
                 <a href="{{ url_for('user_profile') }}">Profile & Password</a>
                 <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
             </nav>
@@ -25,7 +25,7 @@
         <main class="main-content">
             <header class="top-header">
                 <h1>Utilities Records</h1>
-                <p class="subtitle">Select a Batch No. to view and edit electrical and fuel details.</p>
+                <p class="subtitle">Select a Batch No. to view and edit utilities details.</p>
             </header>
 
             {% with messages = get_flashed_messages(with_categories=true) %}
@@ -38,7 +38,7 @@
 
             <div class="card" style="margin-bottom: 25px;">
                 <h3>Select Batch</h3>
-                <form method="GET" action="{{ url_for('electrical_records') }}" class="form-grid">
+                <form method="GET" action="{{ url_for('utilities_records') }}" class="form-grid">
                     <div class="form-group" style="grid-column: 1 / -1;">
                         <label>Batch No.</label>
                         <select name="batch" onchange="this.form.submit()" {% if not batches %}disabled{% endif %}>
@@ -59,7 +59,7 @@
             <div class="card" style="margin-bottom: 25px;">
                 <div class="records-header">
                     <h3>Utilities Summary — <span class="badge">{{ record.batch_no }}</span></h3>
-                    <a href="{{ url_for('electrical_records') }}" class="btn btn-secondary btn-sm">Clear Selection</a>
+                    <a href="{{ url_for('utilities_records') }}" class="btn btn-secondary btn-sm">Clear Selection</a>
                 </div>
 
                 <div class="table-responsive">
@@ -88,7 +88,7 @@
                 </div>
             </div>
 
-            <form method="POST" action="{{ url_for('electrical_records') }}" class="card">
+            <form method="POST" action="{{ url_for('utilities_records') }}" class="card">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="batch_id" value="{{ record.batch_id }}">
 

@@ -20,14 +20,11 @@
                 <a href="{{ url_for('production_records') }}">View Records</a>
                 <a href="{{ url_for('production_report') }}">Batch Report</a>
                 <a href="{{ url_for('production_statistics') }}">Statistics &amp; Reports</a>
-                <a href="{{ url_for('production_insights') }}" class="active">Insights &amp; Graphs</a>
+                <a href="{{ url_for('production_insights') }}">Insights &amp; Graphs</a>
                 <a href="{{ url_for('user_profile') }}">Profile & Password</a>
                 <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
             </nav>
-            <div class="user-badge">
-                <p><strong>{{ session['full_name'] }}</strong></p>
-                <span>ID: {{ session['user_id'] }} | {{ session['role'] }}</span>
-            </div>
+
         </aside>
 
         <main class="main-content">

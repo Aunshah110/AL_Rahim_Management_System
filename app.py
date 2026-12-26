@@ -2220,7 +2220,7 @@ def weight_records():
 @app.route('/utilities/enter', methods=['GET', 'POST'])
 @login_required
 @role_required(['Utilities Manager'])
-def electrical_enter():
+def utilities_enter():
     if request.method == 'POST':
         f = lambda k: request.form.get(k, '').strip()
         batch_id_raw = f('batch_id')
@@ -2282,7 +2282,7 @@ def electrical_enter():
 @app.route('/utilities/records', methods=['GET', 'POST'])
 @login_required
 @role_required(['Utilities Manager'])
-def electrical_records():
+def utilities_records():
     """
     GET  -> dropdown + read-only record + editable form.
     POST -> update the record for the selected batch.

@@ -16,7 +16,14 @@
             <nav class="nav-links">
                 <a href="{{ url_for('super_admin_dashboard') }}" >Manage Users</a>
                 <a href="{{ url_for('change_password') }}">Change Password</a>
-                <a href="{{ url_for('logout') }}" class="logout-btn">Logout</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                    <span>Logout</span>
+                </a>
             </nav>
         </aside>
 
@@ -74,72 +81,63 @@
             <div class="card table-card">
                 <h3>Registered System Users</h3>
                 <div class="table-responsive">
-                    <table class="data-table">
+                    <table class="data-table users-table">
                         <thead>
                             <tr>
                                 <th>User ID</th>
                                 <th>Full Name</th>
                                 <th>Role</th>
+                                <th>New Password</th>
+                                <th>Confirm</th>
                                 <th>Status</th>
-                                <th>Actions</th>
+                                <th class="actions-col-header">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for user in users %}
                             <tr>
-                                <td colspan="5" class="edit-row-cell">
-                                    <form method="POST" action="{{ url_for('edit_user', user_id=user.user_id) }}" class="edit-row-form">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-                                        <div class="edit-row">
-                                            <div class="edit-field">
-                                                <label>User ID</label>
-                                                <input type="text" name="user_id" value="{{ user.user_id }}" required class="inline-input">
-                                            </div>
-                                            <div class="edit-field">
-                                                <label>Full Name</label>
-                                                <input type="text" name="full_name" value="{{ user.full_name }}" required class="inline-input">
-                                            </div>
-                                            <div class="edit-field">
-                                                <label>Role</label>
-                                                <select name="role" class="inline-select" {% if user.user_id == session['user_id'] %}disabled{% endif %}>
-                                                    {% if user.role == 'SUPER_ADMIN' %}
-                                                        <option value="SUPER_ADMIN" selected>Super Admin</option>
-                                                    {% endif %}
-                                                    {% for role in allowed_roles %}
-                                                        <option value="{{ role }}" {% if user.role == role %}selected{% endif %}>{{ role }}</option>
-                                                    {% endfor %}
-                                                </select>
-                                            </div>
-                                            <div class="edit-field">
-                                                <label>New Password</label>
-                                                <input type="password" name="new_password" placeholder="Leave blank to keep" class="inline-input">
-                                            </div>
-                                            <div class="edit-field">
-                                                <label>Confirm</label>
-                                                <input type="password" name="confirm_password" placeholder="Confirm new password" class="inline-input">
-                                            </div>
-                                            <div class="edit-field edit-status">
-                                                <label>Status</label>
-                                                <span class="{{ 'status-active' if user.is_active else 'status-inactive' }}">
-                                                    ● {{ 'Active' if user.is_active else 'Inactive' }}
-                                                </span>
-                                            </div>
-                                            <div class="edit-field edit-buttons">
-                                                <button type="submit" class="btn btn-primary btn-sm">Save</button>
-                                            </div>
-                                        </div>
-                                    </form>
-                                    
-                                    
-                                    {% if user.user_id != session['user_id'] %}
-                                    <form method="POST" action="{{ url_for('toggle_user_status', user_id=user.user_id) }}" class="toggle-form">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button type="submit" class="btn btn-sm {{ 'btn-danger' if user.is_active else 'btn-success' }}">
-                                            {{ 'Deactivate' if user.is_active else 'Activate' }}
-                                        </button>
-                                    </form>
-                                    {% endif %}
+                                <td>
+                                    <input type="text" name="user_id" value="{{ user.user_id }}" required class="inline-input" form="edit-user-{{ loop.index }}" aria-label="User ID">
+                                </td>
+                                <td>
+                                    <input type="text" name="full_name" value="{{ user.full_name }}" required class="inline-input" form="edit-user-{{ loop.index }}" aria-label="Full Name">
+                                </td>
+                                <td>
+                                    <select name="role" class="inline-select" form="edit-user-{{ loop.index }}" aria-label="Role" {% if user.user_id == session['user_id'] %}disabled{% endif %}>
+                                        {% if user.role == 'SUPER_ADMIN' %}
+                                            <option value="SUPER_ADMIN" selected>Super Admin</option>
+                                        {% endif %}
+                                        {% for role in allowed_roles %}
+                                            <option value="{{ role }}" {% if user.role == role %}selected{% endif %}>{{ role }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <input type="password" name="new_password" placeholder="Leave blank to keep" class="inline-input" form="edit-user-{{ loop.index }}" aria-label="New Password">
+                                </td>
+                                <td>
+                                    <input type="password" name="confirm_password" placeholder="Confirm password" class="inline-input" form="edit-user-{{ loop.index }}" aria-label="Confirm Password">
+                                </td>
+                                <td class="status-cell">
+                                    <span class="{{ 'status-active' if user.is_active else 'status-inactive' }}">
+                                        ● {{ 'Active' if user.is_active else 'Inactive' }}
+                                    </span>
+                                </td>
+                                <td class="actions-cell">
+                                    <div class="action-btn-group">
+                                        <form id="edit-user-{{ loop.index }}" method="POST" action="{{ url_for('edit_user', user_id=user.user_id) }}">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                                        </form>
+                                        {% if user.user_id != session['user_id'] %}
+                                        <form method="POST" action="{{ url_for('toggle_user_status', user_id=user.user_id) }}" class="toggle-form">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="btn btn-sm {{ 'btn-danger' if user.is_active else 'btn-success' }}">
+                                                {{ 'Deactivate' if user.is_active else 'Activate' }}
+                                            </button>
+                                        </form>
+                                        {% endif %}
+                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}

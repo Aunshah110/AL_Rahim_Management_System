@@ -1,41 +1,117 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <title>Al-Rahim | Secure Login</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body class="login-body">
-    <div class="login-container">
-        <div class="logo-wrapper">
-            <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Al-Rahim Agri Processing Logo">
+
+    <main class="login-container">
+
+        <!-- Geometric background frame -->
+        <div class="login-frame-art" aria-hidden="true"></div>
+
+        <div class="login-content">
+
+            <!-- Company logo -->
+            <div class="login-logo">
+                <img
+                    src="{{ url_for('static', filename='img/logo.png') }}"
+                    alt="Al-Rahim Agri Processing">
+            </div>
+            <div class="login-heading">
+                <span class="login-eyebrow">AL-RAHIM AGRI PROCESSING</span>
+                <h1>Welcome Back</h1>
+                <!-- <p>Sign in to access your management portal</p> -->
+            </div>
+            <!-- Existing Flask flash messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            <!-- Existing authentication form -->
+            <form class="login-form"
+                  method="POST"
+                  action="{{ url_for('login') }}">
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token() }}">
+                <div class="form-group">
+                    <label for="user_id">User ID</label>
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <circle cx="12" cy="8" r="4"/>
+                                <path d="M4 21c0-4.2 3.3-7 8-7s8 2.8 8 7"/>
+                            </svg>
+                        </span>
+                        <input
+                            type="text"
+                            id="user_id"
+                            name="user_id"
+                            placeholder="Enter your assigned ID"
+                            autocomplete="username"
+                            required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <div class="login-input-wrap">
+                        <span class="login-input-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24">
+                                <rect x="4" y="10" width="16" height="11" rx="2"/>
+                                <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+                            </svg>
+                        </span>
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Enter your password"
+                            autocomplete="current-password"
+                            required>
+                    </div>
+                </div>
+                <button type="submit" class="login-button">
+                    <span>Secure Login</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 12h14m-6-6 6 6-6 6"/>
+                    </svg>
+                </button>
+            </form>
         </div>
-        <h2>System Portal Login</h2>
-        
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ category }}">{{ message }}</div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
 
-        <form method="POST" action="{{ url_for('login') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            
-            <div class="form-group">
-                <label for="user_id">User ID</label>
-                <input type="text" id="user_id" name="user_id" required autocomplete="username" placeholder="Enter assigned ID">
+        <!-- Animated avatar between bottom geometric shapes -->
+        <div class="login-avatar" aria-label="Animated assistant character">
+
+            <div class="avatar-glow"></div>
+            <div class="avatar-head">
+                <div class="avatar-hair"></div>
+                <div class="avatar-eyes">
+                    <span class="avatar-eye">
+                        <i class="avatar-pupil"></i>
+                    </span>
+                    <span class="avatar-eye">
+                        <i class="avatar-pupil"></i>
+                    </span>
+                </div>
+                <div class="avatar-smile"></div>
             </div>
+            <div class="avatar-body"></div>
 
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="Enter password">
-            </div>
+        </div>
+    </main>
 
-            <button type="submit" class="btn-primary">Secure Login</button>
-        </form>
-    </div>
+    <script src="{{ url_for('static', filename='js/main.js') }}"
+        defer></script>
 </body>
 </html>

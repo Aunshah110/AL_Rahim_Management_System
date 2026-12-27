@@ -78,7 +78,7 @@ def init_db():
             crushing_start TIMESTAMP,
             crushing_stop TIMESTAMP,
             total_crushing_time INTERVAL,
-            filling_start TIMESTAM,
+            filling_start TIMESTAMP,
             filling_end TIMESTAMP,
             total_filling_time INTERVAL,
             aseptic_qty INTEGER CHECK (aseptic_qty >= 0),

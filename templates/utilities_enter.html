@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Utilities Manager - Al-Rahim Agri</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
+
 <body>
     <div class="dashboard-layout">
         <aside class="sidebar">
@@ -20,9 +22,9 @@
                 <a href="{{ url_for('user_profile') }}">Profile & Password</a>
                 <a href="{{ url_for('logout') }}" class="logout-btn">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                        <polyline points="16 17 21 12 16 7"/>
-                        <line x1="21" y1="12" x2="9" y2="12"/>
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <polyline points="16 17 21 12 16 7" />
+                        <line x1="21" y1="12" x2="9" y2="12" />
                     </svg>
                     <span>Logout</span>
                 </a>
@@ -36,14 +38,14 @@
             </header>
 
             {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    {% for category, message in messages %}
-                        <div class="alert alert-{{ category }}">{{ message }}</div>
-                    {% endfor %}
-                {% endif %}
+            {% if messages %}
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+            {% endif %}
             {% endwith %}
 
-            <form method="POST" action="{{ url_for("utilities_enter") }}" class="card">
+            <form method="POST" action="{{ url_for('utilities_enter') }}" class="card">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
                 <h3>Batch Selection</h3>
@@ -55,9 +57,9 @@
                                 {% if batches %}-- Select Batch --{% else %}No batches available{% endif %}
                             </option>
                             {% for b in batches %}
-                                <option value="{{ b.id }}">
-                                    {{ b.batch_no }} — {{ b.product_type }} ({{ b.production_date }})
-                                </option>
+                            <option value="{{ b.id }}">
+                                {{ b.batch_no }} — {{ b.product_type }} ({{ b.production_date }})
+                            </option>
                             {% endfor %}
                         </select>
                     </div>
@@ -99,4 +101,5 @@
         if (batchSelect.value) toggleDetails();
     </script>
 </body>
+
 </html>

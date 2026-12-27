@@ -65,7 +65,7 @@ function initLoginAvatar() {
                     nameEl.appendChild(span);
                 });
 
-                var totalDelay = (chars.length * 68) + 220;
+                var totalDelay = (chars.length * 100) + 540;
                 nameEl.style.setProperty("--name-total-delay", totalDelay + "ms");
             }
         }

@@ -5,11 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Insights &amp; Visual Graphs - Al-Rahim Agri</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
     <div class="dashboard-layout">
         <aside class="sidebar">
+            <button type="button" class="sidebar-toggle" aria-label="Toggle navigation menu" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
             <div class="sidebar-logo">
                 <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
                 <h3>AL-RAHIM AGRI</h3>
@@ -330,5 +339,6 @@
         });
     </script>
     {% endif %}
+    <script src="{{ url_for('static', filename='js/responsive.js') }}"></script>
 </body>
 </html>

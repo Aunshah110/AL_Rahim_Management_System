@@ -1,0 +1,707 @@
+/* ==========================================================================
+   AL-RAHIM AGRI — RESPONSIVE OVERRIDE LAYER
+   Loaded AFTER style.css. Do not edit style.css for responsiveness.
+   Strategy: mobile-first fixes layered by breakpoint, plus a hamburger
+   sidebar toggle for <= 900px.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   0. GLOBAL SAFETY: prevent horizontal overflow, enforce touch targets,
+      and stop iOS auto-zoom on every input/select/textarea.
+   -------------------------------------------------------------------------- */
+/* Fallback: if JS is unavailable, still show a working toggle when it exists in markup */
+@media (max-width: 900px) {
+    .sidebar > .sidebar-toggle {
+        display: flex;
+    }
+}
+html,
+body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+/* iOS Safari zooms if font-size < 16px on focus — apply globally */
+input,
+select,
+textarea,
+button {
+    font-size: 16px;
+}
+
+/* Re-apply design sizes on larger screens where zoom is not a concern */
+@media (min-width: 769px) {
+
+    input,
+    select,
+    textarea,
+    button {
+        font-size: inherit;
+    }
+}
+
+/* Long unbroken strings (emails, batch IDs, URLs) must wrap everywhere */
+.data-table td,
+.data-table th,
+.record-table td,
+.record-table th,
+.stats-table td,
+.stats-table th,
+.users-table td,
+.users-table th,
+.report-grid strong,
+.stat-card h2,
+.kpi-value,
+.user-badge,
+.card h3 {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* Minimum touch target for all interactive elements */
+.btn,
+button.btn-primary,
+.nav-links a,
+.action-btn-group .btn-sm,
+.sidebar-logo a {
+    min-height: 44px;
+}
+
+/* Small buttons get a taller hit area on touch devices */
+@media (pointer: coarse) {
+    .btn-sm {
+        min-height: 40px;
+        padding: 9px 14px;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   1. FLUID PAGE PADDING — replaces fixed 30px / 18px with viewport-aware
+   -------------------------------------------------------------------------- */
+
+.main-content {
+    padding: clamp(14px, 3.2vw, 38px);
+}
+
+.card {
+    padding: clamp(16px, 2.6vw, 28px);
+    margin-bottom: clamp(16px, 2.6vw, 26px);
+}
+
+.top-header {
+    margin-bottom: clamp(16px, 3vw, 26px);
+}
+
+.top-header h1 {
+    font-size: clamp(1.25rem, 3.2vw, 1.95rem);
+}
+
+/* --------------------------------------------------------------------------
+   2. SIDEBAR — desktop stays sticky/glass. Below 900px we turn it into a
+      top bar with a HAMBURGER that collapses the nav into a drawer.
+      Requires a tiny JS toggle (provided separately) that adds
+      `.sidebar.nav-open` to the sidebar element.
+   -------------------------------------------------------------------------- */
+
+/* Hamburger button — hidden on desktop, shown on mobile */
+.sidebar-toggle {
+    display: none;
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 12px;
+    background: rgba(40, 91, 55, 0.10);
+    color: var(--dark-green);
+    cursor: pointer;
+    z-index: 10;
+}
+
+.sidebar-toggle svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---- Mobile sidebar (<= 900px) ---- */
+
+@media (max-width: 900px) {
+    .sidebar {
+        position: sticky;
+        top: 0;
+        /* Ensure the absolutely-positioned toggle anchors to the sidebar */
+        position: -webkit-sticky;
+        isolation: isolate;
+    }
+
+    .sidebar-toggle {
+        display: flex;
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        z-index: 202;
+    }
+}
+
+@media (max-width: 900px) {
+
+    .dashboard-layout {
+        flex-direction: column;
+        align-items: stretch;
+        min-height: 100dvh;
+    }
+
+    .sidebar {
+        position: sticky;
+        top: 0;
+        width: 100%;
+        height: auto;
+        min-height: 64px;
+        margin: 0;
+        padding: 10px 64px 10px 14px;
+        /* right padding leaves room for hamburger */
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 10px;
+        border-radius: 0 0 16px 16px;
+        border-right: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.82);
+        overflow: visible;
+        z-index: 200;
+    }
+
+    .sidebar-toggle {
+        display: flex;
+    }
+
+    .sidebar-logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0;
+        margin: 0;
+        border-bottom: none;
+        flex-shrink: 0;
+    }
+
+    .sidebar-logo img {
+        width: 40px;
+        height: 40px;
+    }
+
+    .sidebar-logo h3 {
+        margin: 0;
+        font-size: 0.82rem;
+        white-space: nowrap;
+    }
+
+    /* Collapse the nav + user badge by default; expand when .nav-open */
+    .nav-links,
+    .user-badge {
+        display: none;
+    }
+
+    .sidebar.nav-open .nav-links {
+        display: flex;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px;
+        background: linear-gradient(155deg, rgba(235, 246, 226, 0.99), rgba(211, 231, 199, 0.98));
+        border-radius: 0 0 18px 18px;
+        border: 1px solid rgba(255, 255, 255, 0.82);
+        border-top: none;
+        box-shadow: 0 16px 32px rgba(35, 75, 39, 0.18);
+        backdrop-filter: blur(16px) saturate(135%);
+        -webkit-backdrop-filter: blur(16px) saturate(135%);
+        max-height: calc(100dvh - 64px);
+        overflow-y: auto;
+        z-index: 201;
+    }
+
+    .sidebar.nav-open .user-badge {
+        display: flex;
+        position: absolute;
+        top: 100%;
+        left: 12px;
+        right: 12px;
+        margin-top: 0;
+        width: auto;
+        justify-content: space-between;
+        align-items: center;
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid rgba(40, 91, 55, 0.14);
+    }
+
+    .nav-links a {
+        border: none;
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 0.92rem;
+        color: #34543a;
+        text-shadow: none;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+        color: var(--dark-green);
+        background: rgba(40, 91, 55, 0.10);
+        border: none;
+    }
+
+    .nav-links a.active {
+        background: rgba(40, 91, 55, 0.16);
+        font-weight: 700;
+    }
+
+    .nav-links a.logout-btn {
+        margin-top: 4px;
+        min-height: 46px;
+        color: #fff;
+        background: linear-gradient(100deg, #b53e34, #d64545);
+        box-shadow: 0 8px 18px rgba(181, 62, 52, 0.20);
+        border-radius: 12px;
+        font-weight: 800;
+    }
+
+    .nav-links a.logout-btn:hover {
+        background: #96261f;
+        color: #fff;
+    }
+
+    /* When the drawer is open, user-badge sits below the links */
+    .sidebar.nav-open .user-badge {
+        position: static;
+        margin: 0 12px 12px;
+    }
+}
+
+/* Very small phones — tighten the top bar */
+@media (max-width: 360px) {
+    .sidebar {
+        min-height: 58px;
+        padding: 8px 58px 8px 12px;
+    }
+
+    .sidebar-logo img {
+        width: 34px;
+        height: 34px;
+    }
+
+    .sidebar-logo h3 {
+        font-size: 0.74rem;
+    }
+
+    .sidebar-toggle {
+        width: 40px;
+        height: 40px;
+        top: 9px;
+        right: 9px;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   3. TABLES — the hardcoded min-widths are the #1 mobile problem.
+      We reduce them to sensible values, add scroll affordance, and make
+      the sticky first column safe on touch.
+   -------------------------------------------------------------------------- */
+
+.table-responsive {
+    position: relative;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+}
+
+/* Subtle right-edge fade so users see there is more to scroll */
+.table-responsive::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 18px;
+    pointer-events: none;
+    background: linear-gradient(to left, rgba(255, 255, 255, 0.9), transparent);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.table-responsive.has-overflow::after {
+    opacity: 1;
+}
+
+/* Lower the minimum widths so tables fit more naturally on phones */
+.data-table {
+    min-width: 560px;
+}
+
+.record-table {
+    min-width: 520px;
+}
+
+.users-table {
+    min-width: 820px;
+}
+
+.stats-table {
+    min-width: 1200px;
+}
+
+/* Sticky first column only where it truly helps; disable on tiny screens */
+@media (max-width: 640px) {
+    .record-table tbody tr th:first-child {
+        position: static;
+    }
+
+    .record-table tbody th {
+        width: auto;
+        white-space: normal;
+    }
+
+    .data-table th,
+    .data-table td {
+        padding: 10px 10px;
+        font-size: 0.84rem;
+    }
+}
+
+/* On phones, the users-table inline edit row needs to stack cleanly */
+@media (max-width: 720px) {
+    .users-table {
+        min-width: 680px;
+    }
+
+    .users-table .inline-input,
+    .users-table .inline-select {
+        min-height: 42px;
+        font-size: 16px;
+        /* prevent iOS zoom */
+    }
+
+    .action-btn-group {
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .action-btn-group .btn-sm {
+        min-width: 100px;
+    }
+
+    .edit-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .edit-field {
+        flex: 1 1 auto;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .edit-status,
+    .edit-buttons {
+        justify-content: flex-start;
+        width: 100%;
+    }
+
+    .edit-buttons .btn {
+        flex: 1 1 auto;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   4. RECORDS HEADER — kill the absolute-positioned Add button collision.
+      The existing rule uses padding-left/right: 155px which breaks < 420px.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 900px) {
+    .records-header,
+    .records-header:has(> .btn) {
+        flex-direction: column;
+        align-items: center;
+        padding-left: 0;
+        padding-right: 0;
+        text-align: center;
+    }
+
+    .records-header>.btn {
+        position: static;
+        width: 100%;
+        max-width: 320px;
+    }
+
+    .records-header h3 {
+        justify-content: center;
+        text-align: center;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   5. GRIDS — fix the "wider than phone" minmax() values
+   -------------------------------------------------------------------------- */
+
+/* Charts: 380px min was wider than a 360px phone */
+.charts-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+}
+
+/* KPI + stats: drop the 180px min on very small screens */
+@media (max-width: 480px) {
+    .kpi-grid,
+    .stats-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .kpi-card,
+    .stat-card {
+        padding: 16px;
+    }
+
+    .kpi-value {
+        font-size: 1.15rem;
+    }
+}
+
+/* Report grid: 220px min is okay down to ~240px but tighten the gap */
+@media (max-width: 480px) {
+    .report-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .report-grid>div {
+        padding: 10px 12px;
+    }
+}
+
+/* Form actions: remove the 180px min-width that overflows on 320px */
+@media (max-width: 480px) {
+    .form-actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .form-actions .btn,
+    .form-actions .btn:not(.btn-block) {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   6. FORMS — fluid, centered, and never overflowing
+   -------------------------------------------------------------------------- */
+
+.form-grid {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+}
+
+.form-grid>.form-group {
+    max-width: 100%;
+}
+
+@media (max-width: 520px) {
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+        font-size: 16px;
+        /* prevent iOS zoom */
+    }
+}
+
+/* Batch select card: keep centered but let it breathe on tiny screens */
+.batch-select-card {
+    max-width: min(520px, 100%);
+}
+
+@media (max-width: 400px) {
+    .batch-select-card .form-group {
+        max-width: 100%;
+    }
+}
+
+/* User profile stack: same fluid constraint */
+.user-profile-stack {
+    max-width: min(540px, 100%);
+}
+
+@media (max-width: 400px) {
+    .user-profile-stack .form-group {
+        max-width: 100%;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   7. REPORT HEADER / META — center and wrap cleanly
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+    .report-header {
+        flex-direction: column;
+        text-align: center;
+        gap: 10px;
+    }
+
+    .report-header h2 {
+        font-size: 1.1rem;
+    }
+
+    .report-meta {
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 12px;
+    }
+
+    .report-actions {
+        flex-direction: column;
+    }
+
+    .report-actions .btn {
+        width: 100%;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   8. KPI / STAT CARDS — typography and spacing scale
+   -------------------------------------------------------------------------- */
+
+.kpi-card,
+.stat-card {
+    border-radius: 14px;
+}
+
+.kpi-label,
+.stat-label {
+    font-size: 0.72rem;
+}
+
+@media (max-width: 360px) {
+
+    .kpi-card,
+    .stat-card {
+        padding: 14px;
+    }
+
+    .kpi-value {
+        font-size: 1.05rem;
+    }
+
+    .stat-card h2 {
+        font-size: 1rem;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   9. LOGIN PAGE — fix the min-height clamp that can exceed short viewports
+   -------------------------------------------------------------------------- */
+
+@media (max-height: 600px) {
+    .login-container {
+        min-height: auto;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   10. ALERTS / FLASH — tighten on small screens
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 520px) {
+    .alert {
+        padding: 10px 12px;
+        font-size: 0.85rem;
+        margin-bottom: 14px;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   11. BUTTONS — keep them tappable and full-width where it makes sense
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 480px) {
+    .btn-block {
+        min-height: 48px;
+        font-size: 0.95rem;
+    }
+
+    .btn {
+        padding: 11px 16px;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   12. PRINT — ensure sidebar drawer never prints even when open
+   -------------------------------------------------------------------------- */
+
+@media print {
+    .sidebar,
+    .sidebar-toggle,
+    .nav-links,
+    .user-badge {
+        display: none !important;
+    }
+
+    .table-responsive::after {
+        display: none !important;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   13. LANDSCAPE PHONES — short viewport handling for dashboard pages
+   -------------------------------------------------------------------------- */
+
+@media (max-height: 500px) and (orientation: landscape) {
+    .sidebar {
+        min-height: 52px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+    }
+
+    .sidebar-logo img {
+        width: 32px;
+        height: 32px;
+    }
+
+    .sidebar.nav-open .nav-links {
+        max-height: calc(100dvh - 52px);
+    }
+
+    .main-content {
+        padding: 12px 14px;
+    }
+
+    .card {
+        padding: 14px;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   14. REDUCED MOTION — already handled in style.css, but the drawer
+       transition we add here must also be disabled.
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar.nav-open .nav-links {
+        transition: none;
+    }
+}

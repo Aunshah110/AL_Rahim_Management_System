@@ -186,10 +186,11 @@
         function recalcWeight() {
             const gross = parseFloat(document.getElementById('gross_input').value || '0');
             const cw    = parseFloat(document.getElementById('crushing_waste').value || '0');
+            const st = parseFloat(document.getElementById('sorted_tomato').value || '0');
             const tpw   = parseFloat(document.getElementById('tentative_process_waste').value || '0');
             const ow    = parseFloat(document.getElementById('other_waste').value || '0');
 
-            const tw = cw + tpw + ow;
+            const tw = st + cw + tpw + ow;
             const ni = gross - tw;
 
             document.getElementById('total_waste').value = tw.toFixed(2);

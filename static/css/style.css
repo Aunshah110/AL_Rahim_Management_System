@@ -854,6 +854,17 @@ button.btn-primary:disabled {
     font-size: 0.95rem;
 }
 
+.feature-icon {
+    height: 34px;
+    width: 34px;
+    border-radius: 9px;
+    background: #edf3e5;
+    color: #39733d;
+    display: grid;
+    place-items: center;
+    font-size: 19px;
+}
+
 /* =========================================================
    FORMS
    ========================================================= */

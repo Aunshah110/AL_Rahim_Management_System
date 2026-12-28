@@ -121,16 +121,15 @@ def init_db():
         # --- ELECTRICAL RECORDS ---
     cur.execute("""
         CREATE TABLE IF NOT EXISTS utilities_records (
-            id BIGSERIAL PRIMARY KEY,
-            batch_id BIGINT NOT NULL UNIQUE
-                REFERENCES production_batches(id) ON DELETE RESTRICT,
-            electricity_units NUMERIC(12,2) NOT NULL CHECK (electricity_units >= 0),
-            furnace_oil_liters NUMERIC(12,2) NOT NULL CHECK (furnace_oil_liters >= 0),
-            diesel_liters NUMERIC(12,2) NOT NULL CHECK (diesel_liters >= 0),
-            created_by VARCHAR(50) NOT NULL REFERENCES users(user_id) ON UPDATE CASCADE,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        );
+        id BIGSERIAL PRIMARY KEY,
+        batch_id BIGINT NOT NULL UNIQUE REFERENCES production_batches(id) ON DELETE RESTRICT,
+        electricity_units NUMERIC(12,2) NOT NULL CHECK (electricity_units >= 0),
+        furnace_oil_liters NUMERIC(12,2) NOT NULL CHECK (furnace_oil_liters >= 0),
+        diesel_liters NUMERIC(12,2) NOT NULL CHECK (diesel_liters >= 0),
+        created_by VARCHAR(50) NOT NULL REFERENCES users(user_id) ON UPDATE CASCADE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
     """)
 
         # --- ADMIN RECORDS ---
@@ -937,6 +936,16 @@ def production_records():
 @login_required
 @role_required(['Production Manager'])
 def production_record_update():
+    """
+    Atomic update of a production batch + all linked department records:
+      - production_batches
+      - weight_records
+      - store_records
+      - admin_records
+      - utilities_records
+    Derived fields are recalculated server-side. Supports partial saves
+    (times optional). Only updates departments whose fields were submitted.
+    """
     f = lambda k: request.form.get(k, '').strip()
     batch_no = f('batch_no')
 
@@ -946,8 +955,12 @@ def production_record_update():
 
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("SELECT id FROM production_batches WHERE batch_no=%s AND created_by=%s",
-                (batch_no, session['user_id']))
+
+    # Ownership check
+    cur.execute(
+        "SELECT id FROM production_batches WHERE batch_no=%s AND created_by=%s",
+        (batch_no, session['user_id'])
+    )
     row = cur.fetchone()
     if not row:
         cur.close(); conn.close()
@@ -957,7 +970,9 @@ def production_record_update():
 
     errors = []
 
-    # ---- Quality numeric fields ----
+    # =====================================================
+    # PRODUCTION FIELDS
+    # =====================================================
     num_fields = {
         'brix': 'Brix', 'ph': 'pH', 'acidity': 'Acidity',
         'color': 'Color', 'consistency': 'Consistency',
@@ -970,21 +985,24 @@ def production_record_update():
         elif val is None: errors.append(f'{label} is required.')
         else: nums[key] = val
 
-    # ---- Output integers ----
-    aseptic_qty, e = _to_int(f('aseptic_qty'), 'Aseptic Quantity', required=True); errors += [e] if e else []
+    aseptic_qty, e     = _to_int(f('aseptic_qty'),     'Aseptic Quantity',     required=True); errors += [e] if e else []
     non_aseptic_qty, e = _to_int(f('non_aseptic_qty'), 'Non-Aseptic Quantity', required=True); errors += [e] if e else []
-    sample_packing, e = _to_int(f('sample_packing'), 'Sample Packing', required=True); errors += [e] if e else []
-    sample_qty, e = _to_int(f('sample_qty'), 'Sample Quantity', required=True); errors += [e] if e else []
-    hb_qty, e = _to_int(f('hb_qty'), 'H.B Quantity'); errors += [e] if e else []
-    cb_qty, e = _to_int(f('cb_qty'), 'C.B Quantity'); errors += [e] if e else []
+    sample_packing, e  = _to_int(f('sample_packing'),  'Sample Packing',       required=True); errors += [e] if e else []
+    sample_qty, e      = _to_int(f('sample_qty'),      'Sample Quantity',      required=True); errors += [e] if e else []
+    hb_qty, e          = _to_int(f('hb_qty'),          'H.B Quantity');        errors += [e] if e else []
+    cb_qty, e          = _to_int(f('cb_qty'),          'C.B Quantity');        errors += [e] if e else []
 
-    if aseptic_qty is not None and aseptic_qty < 0: errors.append('Aseptic Quantity cannot be negative.')
-    if non_aseptic_qty is not None and non_aseptic_qty < 0: errors.append('Non-Aseptic Quantity cannot be negative.')
-    if sample_packing is not None and sample_packing <= 0: errors.append('Sample Packing must be at least 1.')
-    if sample_qty is not None and sample_qty < 0: errors.append('Sample Quantity cannot be negative.')
+    if aseptic_qty is not None and aseptic_qty < 0:
+        errors.append('Aseptic Quantity cannot be negative.')
+    if non_aseptic_qty is not None and non_aseptic_qty < 0:
+        errors.append('Non-Aseptic Quantity cannot be negative.')
+    if sample_packing is not None and sample_packing <= 0:
+        errors.append('Sample Packing must be at least 1.')
+    if sample_qty is not None and sample_qty < 0:
+        errors.append('Sample Quantity cannot be negative.')
 
-    # ---- Times (optional in partial save) ----
-    times_present = any(f(k) for k in ('crushing_start', 'crushing_stop', 'filling_start', 'filling_end'))
+    times_present = any(f(k) for k in
+                        ('crushing_start', 'crushing_stop', 'filling_start', 'filling_end'))
     crushing_start = _parse_dt(f('crushing_start'))
     crushing_stop  = _parse_dt(f('crushing_stop'))
     filling_start  = _parse_dt(f('filling_start'))
@@ -994,10 +1012,11 @@ def production_record_update():
         if not all([crushing_start, crushing_stop, filling_start, filling_end]):
             errors.append('All start/stop times must be valid date-time values.')
         else:
-            if crushing_stop <= crushing_start: errors.append('Crushing Stopped must be after Crushing Started.')
-            if filling_end <= filling_start: errors.append('Filling Completed must be after Filling Started.')
+            if crushing_stop <= crushing_start:
+                errors.append('Crushing Stopped must be after Crushing Started.')
+            if filling_end <= filling_start:
+                errors.append('Filling Completed must be after Filling Started.')
 
-    # ---- Production date ----
     prod_date = f('production_date')
     try:
         prod_date_obj = datetime.strptime(prod_date, '%Y-%m-%d').date()
@@ -1005,19 +1024,109 @@ def production_record_update():
         errors.append('Production Date is invalid.')
         prod_date_obj = None
 
+    # =====================================================
+    # WEIGHT MANAGER FIELDS
+    # =====================================================
+    weight_keys = ('gross_input', 'sorted_tomato', 'crushing_waste',
+                   'tentative_process_waste', 'other_waste')
+    weight_present = any(f(k) for k in weight_keys)
+    w = None
+    if weight_present:
+        gross,   e = _to_dec(f('gross_input'), 'Gross Input');           errors += [e] if e else []
+        sorted_t, e = _to_dec(f('sorted_tomato'), 'Sorted Tomato');      errors += [e] if e else []
+        cw,      e = _to_dec(f('crushing_waste'), 'Crushing Waste');     errors += [e] if e else []
+        tpw,     e = _to_dec(f('tentative_process_waste'), 'Tentative Process Waste'); errors += [e] if e else []
+        ow,      e = _to_dec(f('other_waste'), 'Other Waste');           errors += [e] if e else []
+
+        if gross is None or sorted_t is None or cw is None:
+            errors.append('Gross Input, Sorted Tomato, and Crushing Waste are required for weight record.')
+        else:
+            tpw = tpw or Decimal('0')
+            ow  = ow  or Decimal('0')
+            if any(x < 0 for x in (gross, sorted_t, cw, tpw, ow)):
+                errors.append('All weight quantities must be non-negative.')
+            total_waste = sorted_t + cw + tpw + ow
+            net_input   = gross - total_waste
+            if net_input < 0:
+                errors.append('Net Input cannot be negative (Total Waste exceeds Gross Input).')
+            waste_pct, net_pct = _calc_weight_percentages(gross, total_waste, net_input)
+            w = {
+                'gross_input': gross, 'sorted_tomato': sorted_t,
+                'crushing_waste': cw, 'tentative_process_waste': tpw,
+                'other_waste': ow, 'total_waste': total_waste, 'net_input': net_input,
+                'waste_percent': waste_pct, 'net_percent': net_pct,
+            }
+
+    # =====================================================
+    # STORE MANAGER FIELDS (all decimal)
+    # =====================================================
+    store_keys = (
+        'citric_acid', 'ascorbic_acid', 'caustic_soda', 'nitric_acid',
+        'drums', 'aseptic_bags_single_layer', 'polythene_bags',
+        'sample_bags_2_5_l', 'sample_bags_3_l', 'wooden_pallets',
+        'drum_wrapping', 'shrink_wrapping',
+    )
+    store_present = any(f(k) for k in store_keys)
+    s = None
+    if store_present:
+        s = {}
+        for key in store_keys:
+            val, err = _to_dec(f(key), key.replace('_', ' ').title())
+            if err: errors.append(err)
+            elif val is None:
+                errors.append(f'{key.replace("_", " ").title()} is required for store record.')
+            elif val < 0:
+                errors.append(f'{key.replace("_", " ").title()} must be non-negative.')
+            else:
+                s[key] = val
+
+    # =====================================================
+    # ADMIN FIELDS
+    # =====================================================
+    admin_present = any(f(k) for k in ('operating_labor', 'boiling_operator'))
+    a = None
+    if admin_present:
+        ol, e = _to_int(f('operating_labor'), 'Operating Labor', required=True); errors += [e] if e else []
+        bo, e = _to_int(f('boiling_operator'), 'Boiling Operator', required=True); errors += [e] if e else []
+        if ol is not None and bo is not None:
+            if ol < 0 or bo < 0:
+                errors.append('Operating Labor and Boiling Operator must be non-negative.')
+            else:
+                a = {'operating_labor': ol, 'boiling_operator': bo}
+
+    # =====================================================
+    # UTILITIES FIELDS
+    # =====================================================
+    util_present = any(f(k) for k in
+                       ('electricity_units', 'furnace_oil_liters', 'diesel_liters'))
+    u = None
+    if util_present:
+        eu, e = _to_dec(f('electricity_units'), 'Electricity (units)');    errors += [e] if e else []
+        fo, e = _to_dec(f('furnace_oil_liters'), 'Furnace Oil (liters)');  errors += [e] if e else []
+        dl, e = _to_dec(f('diesel_liters'), 'Diesel (liters)');            errors += [e] if e else []
+        if eu is None or fo is None or dl is None:
+            errors.append('Electricity, Furnace Oil, and Diesel are required for utilities record.')
+        elif any(x < 0 for x in (eu, fo, dl)):
+            errors.append('All utilities values must be non-negative.')
+        else:
+            u = {'electricity_units': eu, 'furnace_oil_liters': fo, 'diesel_liters': dl}
+
     if errors:
         for e in errors:
             flash(e, 'danger')
         cur.close(); conn.close()
         return redirect(url_for('production_records', batch=batch_no))
 
-    # ---- Derived values ----
+    # =====================================================
+    # DERIVED PRODUCTION VALUES
+    # =====================================================
     aseptic_total     = aseptic_qty * 220
     non_aseptic_total = non_aseptic_qty * 200
     sample_total      = sample_qty * sample_packing
     total_production  = aseptic_total + non_aseptic_total + sample_total
 
     try:
+        # ---- Update production batch ----
         if times_present:
             total_crushing = _fmt_hms(crushing_stop - crushing_start)
             total_filling  = _fmt_hms(filling_end - filling_start)
@@ -1044,7 +1153,6 @@ def production_record_update():
             ))
             flash(f'Batch "{batch_no}" updated successfully.', 'success')
         else:
-            # Partial save: update quality & outputs only, keep times NULL
             cur.execute("""
                 UPDATE production_batches SET
                     product_type=%s, brix=%s, ph=%s, acidity=%s, color=%s, consistency=%s,
@@ -1063,7 +1171,93 @@ def production_record_update():
                 sample_packing, sample_qty, sample_total, total_production,
                 hb_qty, cb_qty, batch_id
             ))
-            flash(f'Partial details saved for batch "{batch_no}". Add times later.', 'success')
+            flash(f'Partial production details saved for batch "{batch_no}".', 'success')
+
+        # ---- Upsert Weight ----
+        if w is not None:
+            cur.execute("SELECT id FROM weight_records WHERE batch_id=%s", (batch_id,))
+            if cur.fetchone():
+                cur.execute("""
+                    UPDATE weight_records SET
+                        gross_input=%s, sorted_tomato=%s,
+                        crushing_waste=%s, tentative_process_waste=%s, other_waste=%s,
+                        total_waste=%s, net_input=%s,
+                        waste_percent=%s, net_percent=%s,
+                        updated_at=CURRENT_TIMESTAMP
+                    WHERE batch_id=%s
+                """, (
+                    w['gross_input'], w['sorted_tomato'], w['crushing_waste'],
+                    w['tentative_process_waste'], w['other_waste'],
+                    w['total_waste'], w['net_input'],
+                    w['waste_percent'], w['net_percent'], batch_id
+                ))
+            else:
+                cur.execute("""
+                    INSERT INTO weight_records (
+                        batch_id, gross_input, sorted_tomato,
+                        crushing_waste, tentative_process_waste, other_waste,
+                        total_waste, net_input, waste_percent, net_percent, created_by
+                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                """, (
+                    batch_id, w['gross_input'], w['sorted_tomato'], w['crushing_waste'],
+                    w['tentative_process_waste'], w['other_waste'],
+                    w['total_waste'], w['net_input'],
+                    w['waste_percent'], w['net_percent'], session['user_id']
+                ))
+
+        # ---- Upsert Store ----
+        if s is not None:
+            cur.execute("SELECT id FROM store_records WHERE batch_id=%s", (batch_id,))
+            if cur.fetchone():
+                set_clause = ', '.join([f'{k}=%s' for k in s.keys()])
+                cur.execute(
+                    f"UPDATE store_records SET {set_clause}, updated_at=CURRENT_TIMESTAMP "
+                    f"WHERE batch_id=%s",
+                    [s[k] for k in s.keys()] + [batch_id]
+                )
+            else:
+                cols = ['batch_id'] + list(s.keys()) + ['created_by']
+                placeholders = ','.join(['%s'] * len(cols))
+                cur.execute(
+                    f"INSERT INTO store_records ({','.join(cols)}) VALUES ({placeholders})",
+                    [batch_id] + [s[k] for k in s.keys()] + [session['user_id']]
+                )
+
+        # ---- Upsert Admin ----
+        if a is not None:
+            cur.execute("SELECT id FROM admin_records WHERE batch_id=%s", (batch_id,))
+            if cur.fetchone():
+                cur.execute("""
+                    UPDATE admin_records SET
+                        operating_labor=%s, boiling_operator=%s,
+                        updated_at=CURRENT_TIMESTAMP
+                    WHERE batch_id=%s
+                """, (a['operating_labor'], a['boiling_operator'], batch_id))
+            else:
+                cur.execute("""
+                    INSERT INTO admin_records (
+                        batch_id, operating_labor, boiling_operator, created_by
+                    ) VALUES (%s,%s,%s,%s)
+                """, (batch_id, a['operating_labor'], a['boiling_operator'], session['user_id']))
+
+        # ---- Upsert Utilities ----
+        if u is not None:
+            cur.execute("SELECT id FROM utilities_records WHERE batch_id=%s", (batch_id,))
+            if cur.fetchone():
+                cur.execute("""
+                    UPDATE utilities_records SET
+                        electricity_units=%s, furnace_oil_liters=%s, diesel_liters=%s,
+                        updated_at=CURRENT_TIMESTAMP
+                    WHERE batch_id=%s
+                """, (u['electricity_units'], u['furnace_oil_liters'],
+                      u['diesel_liters'], batch_id))
+            else:
+                cur.execute("""
+                    INSERT INTO utilities_records (
+                        batch_id, electricity_units, furnace_oil_liters, diesel_liters, created_by
+                    ) VALUES (%s,%s,%s,%s,%s)
+                """, (batch_id, u['electricity_units'], u['furnace_oil_liters'],
+                      u['diesel_liters'], session['user_id']))
 
         conn.commit()
     except Exception:
@@ -1123,7 +1317,7 @@ def _load_batch_report_data(batch_no, user_id):
     cw         = _f(weight['crushing_waste']) if weight else 0.0
     tpw        = _f(weight['tentative_process_waste']) if weight else 0.0
     ow         = _f(weight['other_waste']) if weight else 0.0
-    total_waste = cw + tpw + ow
+    total_waste = sorted_kg + cw + tpw + ow
     net_input   = gross - total_waste
 
     aseptic_qty     = int(pb['aseptic_qty'] or 0)
@@ -1561,7 +1755,7 @@ def _load_overall_report_data(user_id, date_from=None, date_to=None):
         cw = _f(r['crushing_waste'])
         tpw = _f(r['tentative_process_waste'])
         ow = _f(r['other_waste'])
-        total_waste = cw + tpw + ow
+        total_waste = sorted_kg + cw + tpw + ow
         net_input = gross - total_waste
 
         total_prod = _f(r['total_production'])
@@ -2120,7 +2314,7 @@ def weight_records():
                                tentative_process_waste, other_waste)):
             errors.append('All quantities must be non-negative.')
 
-        total_waste = crushing_waste + tentative_process_waste + other_waste
+        total_waste = sorted_tomato + crushing_waste + tentative_process_waste + other_waste
         net_input = gross_input - total_waste
         if net_input < 0:
             errors.append('Net Input cannot be negative (Total Waste exceeds Gross Input).')

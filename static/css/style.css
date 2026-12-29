@@ -1920,6 +1920,38 @@ button.btn-primary:disabled {
     }
 }
 
+/* =========================================================
+   BOOTSTRAP ICONS — force consistent size & alignment
+   ========================================================= */
+.nav-links a {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    line-height: 1.2;
+}
+
+.nav-links a i.bi {
+    font-size: 1.05rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    opacity: 0.92;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.nav-links a:hover i.bi {
+    transform: translateX(2px);
+    opacity: 1;
+}
+
+.nav-links a.logout-btn i.bi {
+    color: #fff;
+}
+
 /* AL-RAHIM ENTERPRISE UI REFINEMENT — modern polished overrides */
 :root {
     --surface-soft: #edf3e7;

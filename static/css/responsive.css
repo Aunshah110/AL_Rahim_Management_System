@@ -314,8 +314,9 @@ button.btn-primary,
 
 /* --------------------------------------------------------------------------
    3. TABLES — the hardcoded min-widths are the #1 mobile problem.
-      We reduce them to sensible values, add scroll affordance, and make
-      the sticky first column safe on touch.
+      We reduce them to sensible values and provide a scroll affordance
+      that paints in the SCROLLPORT (not the scrollable content box),
+      so it never appears as a white stripe mid-scroll.
    -------------------------------------------------------------------------- */
 
 .table-responsive {
@@ -323,24 +324,23 @@ button.btn-primary,
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
+    border-radius: 12px;
+    /* Scroll affordance painted on the wrapper itself (scrollport),
+       not on a pseudo-element inside the content box. */
+    background:
+        /* left-edge fade (visible when scrolled right) */
+        linear-gradient(to right, rgba(255, 255, 255, 0.95), transparent 14px)
+            left center / 14px 100% no-repeat local,
+        /* right-edge fade (visible when there is more to scroll right) */
+        linear-gradient(to left, rgba(255, 255, 255, 0.95), transparent 14px)
+            right center / 14px 100% no-repeat local,
+        #fff;
 }
 
-/* Subtle right-edge fade so users see there is more to scroll */
+/* Hard-disable the old pseudo-element fade everywhere (belt & suspenders) */
 .table-responsive::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 18px;
-    pointer-events: none;
-    background: linear-gradient(to left, rgba(255, 255, 255, 0.9), transparent);
-    opacity: 0;
-    transition: opacity 0.2s ease;
-}
-
-.table-responsive.has-overflow::after {
-    opacity: 1;
+    content: none !important;
+    display: none !important;
 }
 
 /* Lower the minimum widths so tables fit more naturally on phones */
@@ -387,8 +387,7 @@ button.btn-primary,
     .users-table .inline-input,
     .users-table .inline-select {
         min-height: 42px;
-        font-size: 16px;
-        /* prevent iOS zoom */
+        font-size: 16px; /* prevent iOS zoom */
     }
 
     .action-btn-group {
@@ -694,7 +693,6 @@ button.btn-primary,
         padding: 14px;
     }
 }
-
 /* --------------------------------------------------------------------------
    14. REDUCED MOTION — already handled in style.css, but the drawer
        transition we add here must also be disabled.
@@ -703,5 +701,23 @@ button.btn-primary,
 @media (prefers-reduced-motion: reduce) {
     .sidebar.nav-open .nav-links {
         transition: none;
+    }
+}
+/* --------------------------------------------------------------------------
+   15. DEFENSIVE: if a template accidentally ships more than one
+       .sidebar-toggle, only the first one is interactive/visible.
+       Prevents "dead hamburger" bugs where a duplicate button overlaps
+       and intercepts taps from the wired one.
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 900px) {
+    .sidebar .sidebar-toggle {
+        display: flex;
+    }
+
+    /* If duplicates exist, hide all but the first */
+    .sidebar .sidebar-toggle ~ .sidebar-toggle {
+        display: none !important;
+        pointer-events: none;
     }
 }

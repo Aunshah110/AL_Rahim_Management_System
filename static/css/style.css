@@ -147,26 +147,6 @@ body {
     z-index: 1;
     pointer-events: none;
 
-    background:
-        linear-gradient(145deg,
-            transparent 0 14%,
-            rgba(23, 59, 41, 0.70) 14.2% 20%,
-            transparent 20.2%) top left / 50% 38% no-repeat,
-
-        linear-gradient(215deg,
-            transparent 0 14%,
-            rgba(23, 59, 41, 0.70) 14.2% 20%,
-            transparent 20.2%) top right / 50% 38% no-repeat,
-
-        linear-gradient(35deg,
-            transparent 0 14%,
-            rgba(23, 59, 41, 0.75) 14.2% 21%,
-            transparent 21.2%) bottom left / 50% 38% no-repeat,
-
-        linear-gradient(325deg,
-            transparent 0 14%,
-            rgba(23, 59, 41, 0.75) 14.2% 21%,
-            transparent 21.2%) bottom right / 50% 38% no-repeat;
 }
 
 /* Main content */

@@ -56,16 +56,34 @@ function initLoginAvatar() {
                 nameEl.textContent = "";
 
                 var chars = Array.from(fullName);
-                chars.forEach(function (ch, index) {
+                var letterIndex = 0;
+                chars.forEach(function (ch) {
                     var span = document.createElement("span");
                     span.className = ch === " " ? "name-char is-space" : "name-char";
-                    span.style.setProperty("--char-index", index);
                     span.setAttribute("aria-hidden", "true");
-                    span.textContent = ch === " " ? "\u00A0" : ch;
+
+                    if (ch === " ") {
+                        span.textContent = "\u00A0";
+                    } else {
+                        span.style.setProperty("--char-index", letterIndex);
+                        var glyph = document.createElement("span");
+                        glyph.className = "name-glyph";
+                        glyph.textContent = ch;
+                        span.appendChild(glyph);
+                        letterIndex += 1;
+                    }
+
                     nameEl.appendChild(span);
                 });
 
-                var totalDelay = (chars.length * 100) + 540;
+                var patchDuration = 300;
+                var patchStagger = 75;
+                var glyphStagger = 65;
+                var glyphDuration = 420;
+                var patchEnd = patchDuration + Math.max(0, letterIndex - 1) * patchStagger;
+                var revealDelay = patchEnd + 100;
+                var totalDelay = revealDelay + Math.max(0, letterIndex - 1) * glyphStagger + glyphDuration + 100;
+                nameEl.style.setProperty("--letters-reveal-delay", revealDelay + "ms");
                 nameEl.style.setProperty("--name-total-delay", totalDelay + "ms");
             }
         }

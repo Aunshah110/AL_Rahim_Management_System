@@ -26,14 +26,11 @@
                 <h3>AL-RAHIM AGRI</h3>
             </div>
             <nav class="nav-links">
-                <a href="{{ url_for('user_dashboard') }}"><i class="bi bi-speedometer2"></i>My Dashboard</a>
+                <a href="{{ url_for('user_dashboard') }}"><i class="bi bi-grid-1x2"></i>My Dashboard</a>
                 <a href="{{ url_for('admin_enter') }}"><i class="bi bi-plus-square"></i>Enter Details</a>
-                <a href="{{ url_for('admin_records') }}"><i class="bi bi-folder2-open"></i>View Records</a>
-                <a href="{{ url_for('user_profile') }}"><i class="bi bi-person-gear"></i>Profile & Password</a>
-                <a href="{{ url_for('logout') }}" class="logout-btn">
-                    <i class="bi bi-box-arrow-right"></i>
-                    <span>Logout</span>
-                </a>
+                <a href="{{ url_for('admin_records') }}"><i class="bi bi-list"></i>View Records</a>
+                <a href="{{ url_for('user_profile') }}"><i class="bi bi-person-badge"></i>Profile & Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn"><i class="bi bi-box-arrow-right"></i><span>Logout</span></a>
             </nav>
         </aside>
 

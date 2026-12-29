@@ -51,38 +51,50 @@
         </aside>
 
         <!-- Main Content -->
-        <main class="main-content">
+        <main class="main-content user-dashboard">
             <header class="top-header dashboard-welcome">
-                <h1>Welcome <span class="welcome-name">{{ session['full_name'] }}</span>, {{ session['role'] }}</h1>
+            <h1>Welcome <span class="welcome-name">{{ session['full_name'] }}</span>, {{ session['role'] }}</h1>
             </header>
 
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     {% for category, message in messages %}
-                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
                     {% endfor %}
                 {% endif %}
             {% endwith %}
 
             <!-- Quick Summary Cards -->
             <div class="stats-grid">
-                <div class="stat-card">
-                    <span class="stat-label">Assigned Role</span>
-                    <h2>{{ session['role'] }}</h2>
+                <div class="stat-card stat-card-role">
+                    <span class="stat-icon" aria-hidden="true"><i class="bi bi-person-workspace"></i></span>
+                    <div class="stat-content">
+                        <span class="stat-label">Assigned Role</span>
+                        <h2>{{ session['role'] }}</h2>
+                    </div>
                 </div>
-                <div class="stat-card">
-                    <span class="stat-label">User ID</span>
-                    <h2>{{ session['user_id'] }}</h2>
+                <div class="stat-card stat-card-user">
+                    <span class="stat-icon" aria-hidden="true"><i class="bi bi-fingerprint"></i></span>
+                    <div class="stat-content">
+                        <span class="stat-label">User ID</span>
+                        <h2>{{ session['user_id'] }}</h2>
+                    </div>
                 </div>
-                <div class="stat-card">
-                    <span class="stat-label">Account Status</span>
-                    <h2 class="status-active">● Active</h2>
+                <div class="stat-card stat-card-status">
+                    <span class="stat-icon" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+                    <div class="stat-content">
+                        <span class="stat-label">Account Status</span>
+                        <h2><span class="dashboard-status"><span aria-hidden="true"></span>Active</span></h2>
+                    </div>
                 </div>
             </div>
 
-            <div class="card" style="margin-top: 25px;">
-                <h3>{{ session['role'] }} Workspace</h3>
-                <p style="color:#546e7a; line-height:1.6;">
+            <div class="card workspace-card">
+                <div class="workspace-heading">
+                    <span class="workspace-icon" aria-hidden="true"><i class="bi bi-grid-1x2-fill"></i></span>
+                    <h3>{{ session['role'] }} Workspace</h3>
+                </div>
+                <p class="workspace-copy">
                     Welcome to your dedicated workspace, <strong>{{ session['full_name'] }}</strong>.
                     Your role as <strong>{{ session['role'] }}</strong> grants you access only to this dashboard.
                     Use the navigation on the left to manage your records, reports, and account security.

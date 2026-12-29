@@ -44,9 +44,7 @@ body {
 }
 
 
-/* =========================================================
-   AL-RAHIM — GEOMETRIC LOGIN DESIGN
-   ========================================================= */
+
 /* =========================================================
    LOGIN PAGE — with blurred background image
    ========================================================= */
@@ -115,29 +113,6 @@ body {
         inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
-/* White angular central panel */
-
-.login-frame-art {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-
-    background: #ffffff;
-
-    clip-path: polygon(0 12%,
-            23% 12%,
-            31% 0,
-            69% 0,
-            77% 12%,
-            100% 12%,
-            100% 87%,
-            77% 87%,
-            69% 100%,
-            31% 100%,
-            23% 87%,
-            0 87%);
-}
-
 /* Geometric green corner accents */
 
 .login-container::before {
@@ -160,6 +135,100 @@ body {
     margin: 0 auto;
 
     padding: clamp(22px, 4vh, 34px) clamp(18px, 6vw, 30px) clamp(118px, 16vh, 140px);
+}
+
+.login-frame-art {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+
+    background: #ffffff;
+
+    clip-path: polygon(0 12%,
+            23% 12%,
+            31% 0,
+            69% 0,
+            77% 12%,
+            100% 12%,
+            100% 87%,
+            77% 87%,
+            69% 100%,
+            31% 100%,
+            23% 87%,
+            0 87%);
+}
+
+/* =========================================================
+   AJARK CULTURAL DESIGN — thin strip on the green edges
+   ========================================================= */
+
+/* Base layer: fills the card, sits BEHIND the white frame-art.
+   The clip-path mirrors the inverse of the white panel so the
+   Ajark only shows in the top (0–12%) and bottom (87–100%) bands
+   and the slanted notch zones. */
+.login-ajark-art {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+
+    /* Seamless tile — scale so the pattern reads as a fine strip.
+       Adjust the tile width to taste: smaller = denser pattern. */
+    background-image: var(--ajark);
+    background-repeat: repeat;
+    background-position: center;
+    background-size: clamp(52px, 9vw, 84px) auto;
+
+    /* Only the edge strips that sit outside the white panel */
+    clip-path: polygon(
+        0 0,
+        100% 0,
+        100% 12%,
+        77% 12%,
+        69% 0,
+        31% 0,
+        23% 12%,
+        0 12%,
+
+        0 87%,
+        23% 87%,
+        31% 100%,
+        69% 100%,
+        77% 87%,
+        100% 87%,
+        100% 100%,
+        0 100%
+    );
+
+    /* Soften the tile so it sits behind text/branding gracefully */
+    opacity: 0.92;
+}
+
+/* Subtle dark scrim over the Ajark so the green gradient frames it
+   and it never competes with the white panel. */
+.login-ajark-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(
+            to bottom,
+            rgba(36, 92, 54, 0.18) 0%,
+            rgba(36, 92, 54, 0.10) 12%,
+            transparent 12%
+        ),
+        linear-gradient(
+            to top,
+            rgba(36, 92, 54, 0.18) 0%,
+            rgba(36, 92, 54, 0.10) 13%,
+            transparent 13%
+        );
+}
+
+.login-frame-art {
+    box-shadow:
+        0 0 0 1px rgba(228, 181, 30, 0.55),
+        0 0 18px rgba(228, 181, 30, 0.18);
 }
 
 /* Company logo */
@@ -500,6 +569,7 @@ body {
     animation: avatar-blink 4.5s infinite;
     transform-origin: center;
 }
+
 
 @keyframes avatar-blink {
 

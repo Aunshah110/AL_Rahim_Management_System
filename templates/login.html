@@ -10,11 +10,13 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
 
 </head>
-<body class="login-body" style="--login: url('{{ url_for('static', filename='img/login.jpeg') }}');">
+<body class="login-body" style="--login: url('{{ url_for('static', filename='img/login.jpeg') }}');
+                                --ajark: url('{{ url_for('static', filename='img/ajark.jpg') }}');">
 
     <main class="login-container">
 
-        <!-- Geometric background frame -->
+
+        <div class="login-ajark-art" aria-hidden="true"></div>
         <div class="login-frame-art" aria-hidden="true"></div>
 
         <div class="login-content">

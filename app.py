@@ -758,14 +758,20 @@ def production_enter():
 @login_required
 @role_required(['Production Manager'])
 def production_details_save():
+    """
+    Step 2: Save remaining production details + Weight measurements for
+    an already-created batch. Upserts weight_records atomically.
+    """
     f = lambda k: request.form.get(k, '').strip()
     batch_no = f('batch_no')
+
     if not batch_no:
         flash('Please select a Batch No.', 'danger')
         return redirect(url_for('production_enter'))
 
     conn = get_db_connection()
     cur = conn.cursor()
+
     cur.execute("SELECT id FROM production_batches WHERE batch_no=%s AND created_by=%s",
                 (batch_no, session['user_id']))
     row = cur.fetchone()
@@ -775,6 +781,7 @@ def production_details_save():
         return redirect(url_for('production_enter'))
     batch_id = row['id']
 
+    # ---- Production numeric inputs ----
     try:
         brix        = float(f('brix'))
         ph          = float(f('ph'))
@@ -810,12 +817,49 @@ def production_details_save():
     if sample_packing <= 0:
         errors.append('Sample Packing must be at least 1.')
 
+    # ---- Weight inputs (now part of Step 2) ----
+    weight_present = any(f(k) for k in (
+        'gross_input', 'sorted_tomato', 'crushing_waste',
+        'tentative_process_waste', 'other_waste'
+    ))
+
+    w = None
+    if weight_present:
+        gross,    e = _to_dec(f('gross_input'), 'Gross Input');             errors += [e] if e else []
+        sorted_t, e = _to_dec(f('sorted_tomato'), 'Sorted Tomato');         errors += [e] if e else []
+        cw,       e = _to_dec(f('crushing_waste'), 'Crushing Waste');       errors += [e] if e else []
+        tpw,      e = _to_dec(f('tentative_process_waste'), 'Tentative Process Waste'); errors += [e] if e else []
+        ow,       e = _to_dec(f('other_waste'), 'Other Waste');             errors += [e] if e else []
+
+        if gross is None or sorted_t is None or cw is None:
+            errors.append('Gross Input, Sorted Tomato, and Crushing Waste are required for weight record.')
+        else:
+            tpw = tpw or Decimal('0')
+            ow  = ow  or Decimal('0')
+            if any(x < 0 for x in (gross, sorted_t, cw, tpw, ow)):
+                errors.append('All weight quantities must be non-negative.')
+            else:
+                total_waste = cw + tpw + ow
+                net_input = gross - total_waste
+                if net_input < 0:
+                    errors.append('Net Input cannot be negative (Total Waste exceeds Gross Input).')
+                else:
+                    waste_pct, net_pct = _calc_weight_percentages(gross, total_waste, net_input)
+                    w = {
+                        'gross_input': gross, 'sorted_tomato': sorted_t,
+                        'crushing_waste': cw, 'tentative_process_waste': tpw,
+                        'other_waste': ow, 'total_waste': total_waste,
+                        'net_input': net_input,
+                        'waste_percent': waste_pct, 'net_percent': net_pct,
+                    }
+
     if errors:
         for e in errors:
             flash(e, 'danger')
         cur.close(); conn.close()
         return redirect(url_for('production_enter', batch=batch_no))
 
+    # ---- Derived values ----
     total_crushing = _fmt_hms(crushing_stop - crushing_start)
     total_filling  = _fmt_hms(filling_end - filling_start)
     aseptic_total     = aseptic_qty * ASEPTIC_MULTIPLIER
@@ -844,8 +888,42 @@ def production_details_save():
             sample_packing, sample_qty, sample_total, total_production,
             hb_qty, cb_qty, batch_id
         ))
+
+        # Upsert weight record
+        if w is not None:
+            cur.execute("SELECT id FROM weight_records WHERE batch_id = %s", (batch_id,))
+            if cur.fetchone():
+                cur.execute("""
+                    UPDATE weight_records SET
+                        gross_input=%s, sorted_tomato=%s,
+                        crushing_waste=%s, tentative_process_waste=%s, other_waste=%s,
+                        total_waste=%s, net_input=%s,
+                        waste_percent=%s, net_percent=%s,
+                        updated_at=CURRENT_TIMESTAMP
+                    WHERE batch_id=%s
+                """, (
+                    w['gross_input'], w['sorted_tomato'], w['crushing_waste'],
+                    w['tentative_process_waste'], w['other_waste'],
+                    w['total_waste'], w['net_input'],
+                    w['waste_percent'], w['net_percent'], batch_id
+                ))
+            else:
+                cur.execute("""
+                    INSERT INTO weight_records (
+                        batch_id, gross_input, sorted_tomato,
+                        crushing_waste, tentative_process_waste, other_waste,
+                        total_waste, net_input,
+                        waste_percent, net_percent, created_by
+                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                """, (
+                    batch_id, w['gross_input'], w['sorted_tomato'], w['crushing_waste'],
+                    w['tentative_process_waste'], w['other_waste'],
+                    w['total_waste'], w['net_input'],
+                    w['waste_percent'], w['net_percent'], session['user_id']
+                ))
+
         conn.commit()
-        flash(f'Production details saved for batch "{batch_no}".', 'success')
+        flash(f'Production and weight details saved for batch "{batch_no}".', 'success')
     except Exception:
         conn.rollback()
         flash('Database error while saving details.', 'danger')
@@ -854,7 +932,6 @@ def production_details_save():
         conn.close()
 
     return redirect(url_for('production_enter', batch=batch_no))
-
 
 # =========================================================
 # PRODUCTION MANAGER — STEP 3: WEIGHT ENTRY (moved from Weight Manager)
@@ -2408,136 +2485,7 @@ def weight_enter():
     return render_template('weight_enter.html', batches=batches)
 
 
-@app.route('/weight/records', methods=['GET', 'POST'])
-@login_required
-@role_required(['Weight Manager'])
-def weight_records():
-    """
-    GET  -> show batch dropdown + read-only record + editable form.
-    POST -> update the selected batch's weight record (server-side recalc).
-    """
-    conn = get_db_connection()
-    cur = conn.cursor()
 
-    if request.method == 'POST':
-        f = lambda k: request.form.get(k, '').strip()
-        batch_id_raw = f('batch_id')
-
-        if not batch_id_raw.isdigit():
-            flash('Invalid batch selection.', 'danger')
-            cur.close(); conn.close()
-            return redirect(url_for('weight_records'))
-        batch_id = int(batch_id_raw)
-
-        try:
-            gross_input  = float(f('gross_input'))
-            sorted_tomato = float(f('sorted_tomato'))
-            crushing_waste = float(f('crushing_waste'))
-            tentative_process_waste = float(f('tentative_process_waste') or 0)
-            other_waste = float(f('other_waste') or 0)
-        except (ValueError, TypeError):
-            flash('One or more numeric fields are invalid.', 'danger')
-            cur.close(); conn.close()
-            return redirect(url_for('weight_records', batch=batch_id))
-
-        errors = []
-        if any(v < 0 for v in (gross_input, sorted_tomato, crushing_waste,
-                               tentative_process_waste, other_waste)):
-            errors.append('All quantities must be non-negative.')
-
-        total_waste = sorted_tomato + crushing_waste + tentative_process_waste + other_waste
-        net_input = gross_input - total_waste
-        if net_input < 0:
-            errors.append('Net Input cannot be negative (Total Waste exceeds Gross Input).')
-
-        if errors:
-            for e in errors:
-                flash(e, 'danger')
-            cur.close(); conn.close()
-            return redirect(url_for('weight_records', batch=batch_id))
-
-        gross_dec = Decimal(str(gross_input))
-        waste_dec = Decimal(str(total_waste))
-        net_dec   = Decimal(str(net_input))
-        waste_pct, net_pct = _calc_weight_percentages(gross_dec, waste_dec, net_dec)
-
-        try:
-            cur.execute("SELECT id FROM weight_records WHERE batch_id = %s", (batch_id,))
-            existing = cur.fetchone()
-
-            if existing:
-                cur.execute("""
-                    UPDATE weight_records SET
-                        gross_input=%s, sorted_tomato=%s,
-                        crushing_waste=%s, tentative_process_waste=%s, other_waste=%s,
-                        total_waste=%s, net_input=%s,
-                        waste_percent=%s, net_percent=%s,
-                        updated_at=CURRENT_TIMESTAMP
-                    WHERE batch_id=%s
-                """, (
-                    gross_dec, Decimal(str(sorted_tomato)), Decimal(str(crushing_waste)),
-                    Decimal(str(tentative_process_waste)), Decimal(str(other_waste)),
-                    waste_dec, net_dec, waste_pct, net_pct, batch_id
-                ))
-                msg = 'Weight record updated successfully.'
-            else:
-                cur.execute("""
-                    INSERT INTO weight_records (
-                        batch_id, gross_input, sorted_tomato,
-                        crushing_waste, tentative_process_waste, other_waste,
-                        total_waste, net_input,
-                        waste_percent, net_percent, created_by
-                    ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                """, (
-                    batch_id, gross_dec, Decimal(str(sorted_tomato)), Decimal(str(crushing_waste)),
-                    Decimal(str(tentative_process_waste)), Decimal(str(other_waste)),
-                    waste_dec, net_dec, waste_pct, net_pct, session['user_id']
-                ))
-                msg = 'Weight record saved successfully.'
-
-            conn.commit()
-            flash(msg, 'success')
-        except Exception:
-            conn.rollback()
-            flash('Database error while saving weight record.', 'danger')
-        finally:
-            cur.close(); conn.close()
-
-        return redirect(url_for('weight_records', batch=batch_id))
-
-    # ---------- GET ----------
-    selected_batch_id = request.args.get('batch', '').strip()
-    batches = _batch_options_all()
-
-    record = None
-    if selected_batch_id and selected_batch_id.isdigit():
-        cur.execute("""
-            SELECT
-                pb.id AS batch_id, pb.batch_no, pb.product_type, pb.production_date,
-                wr.gross_input, wr.sorted_tomato,
-                wr.crushing_waste, wr.tentative_process_waste, wr.other_waste,
-                wr.total_waste, wr.net_input,
-                wr.waste_percent, wr.net_percent,
-                wr.created_by, wr.created_at
-            FROM weight_records wr
-            JOIN production_batches pb ON pb.id = wr.batch_id
-            WHERE wr.batch_id = %s
-        """, (int(selected_batch_id),))
-        record = cur.fetchone()
-        if not record:
-            flash('No weight record found for the selected batch.', 'danger')
-
-    cur.close(); conn.close()
-    return render_template(
-        'weight_records.html',
-        batches=batches,
-        selected_batch_id=selected_batch_id,
-        record=record,
-    )
-
-# =========================================================
-# ELECTRICAL MANAGER
-# =========================================================
 # =========================================================
 # UTILITIES MANAGER (formerly Electrical Manager)
 # =========================================================

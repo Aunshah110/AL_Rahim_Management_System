@@ -156,7 +156,7 @@
                                 <th>C.B Quantity</th><td>{{ record.cb_qty if record.cb_qty is not none else '—' }}</td>
                             </tr>
 
-                            <tr><th colspan="4" class="section-header">Weight Manager Details</th></tr>
+                            <tr><th colspan="4" class="section-header">Weight Measurements</th></tr>
                             {% if weight %}
                             <tr>
                                 <th>Gross Input</th><td>{{ weight.gross_input }}</td>
@@ -296,7 +296,7 @@
                     <div class="form-group"><label>C.B Quantity</label><input type="number" min="0" name="cb_qty" value="{{ record.cb_qty if record.cb_qty is not none else '' }}"></div>
                 </div>
 
-                <h4 class="form-section-title">Weight Manager Details</h4>
+                <h4 class="form-section-title">Weight Measurements</h4>
                 <div class="form-grid">
                     <div class="form-group"><label>Gross Input</label><input type="number" step="0.01" min="0" name="gross_input" id="gross_input" value="{{ weight.gross_input if weight else '' }}"></div>
                     <div class="form-group"><label>Sorted Tomato</label><input type="number" step="0.01" min="0" name="sorted_tomato" value="{{ weight.sorted_tomato if weight else '' }}"></div>
@@ -381,25 +381,6 @@
             document.getElementById('total_production').value = aT + nT + sT;
         }
 
-        function recalcWeight() {
-            const gross = parseFloat(document.getElementById('gross_input').value || '0');
-            const cw = parseFloat(document.getElementById('crushing_waste').value || '0');
-            const st = parseFloat(document.getElementById('sorted_tomato').value || '0');
-            const tpw = parseFloat(document.getElementById('tentative_process_waste').value || '0');
-            const ow = parseFloat(document.getElementById('other_waste').value || '0');
-            const tw = st + cw + tpw + ow;
-            const ni = gross - tw;
-
-            document.getElementById('total_waste').value = tw.toFixed(2);
-            const niEl = document.getElementById('net_input');
-            niEl.value = ni.toFixed(2);
-            niEl.style.color = ni < 0 ? '#d32f2f' : '';
-            
-            const wastePct = gross > 0 ? (tw / gross) * 100 : 0;
-            const netPct   = gross > 0 ? (ni / gross) * 100 : 0;
-            document.getElementById('waste_percent').value = wastePct.toFixed(2) + ' %';
-            document.getElementById('net_percent').value   = netPct.toFixed(2)   + ' %';
-        }
 
         ['crushing_start','crushing_stop'].forEach(id =>
             document.getElementById(id).addEventListener('input', () => diffHMS('crushing_start','crushing_stop','total_crushing_time')));

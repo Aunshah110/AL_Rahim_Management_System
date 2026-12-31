@@ -55,7 +55,7 @@
             <form method="POST" action="{{ url_for('production_enter') }}" class="card" style="margin-bottom:25px;">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="records-header">
-                    <h3>Step 1 — Create Batch Header</h3>
+                <h3>Create Batch Header</h3>
                 </div>
 
                 <h4 class="form-section-title">Product &amp; Batch Information</h4>
@@ -96,7 +96,7 @@
             <form method="POST" action="{{ url_for('production_details_save') }}" class="card">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="records-header">
-                    <h3>Step 2 — Enter Batch Details</h3>
+                    <h3>Enter Batch Details</h3>
                 </div>
 
                 <h4 class="form-section-title">Select Batch</h4>
@@ -114,6 +114,74 @@
                         </select>
                     </div>
                 </div>
+
+                <!-- ============ STEP 3: WEIGHT ENTRY (moved from Weight Manager) ============ -->
+                    <div class="records-header">
+                        <h3>Weight Measurements</h3>
+                    </div>
+                
+                    <div id="weight-section" {% if not request.args.get('batch') %}style="display:none;"{% endif %}>
+                        <h4 class="form-section-title">Weight Measurements</h4>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>Gross Input *</label>
+                                <input type="number" step="0.01" min="0" name="gross_input" id="w_gross_input"
+                                       value="{{ existing_weight.gross_input if existing_weight else '' }}" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Sorted Tomato *</label>
+                                <input type="number" step="0.01" min="0" name="sorted_tomato" id="w_sorted_tomato"
+                                       value="{{ existing_weight.sorted_tomato if existing_weight else '' }}" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Crushing Waste *</label>
+                                <input type="number" step="0.01" min="0" name="crushing_waste" id="w_crushing_waste"
+                                       value="{{ existing_weight.crushing_waste if existing_weight else '' }}" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Tentative Process Waste</label>
+                                <input type="number" step="0.01" min="0" name="tentative_process_waste"
+                                       id="w_tentative_process_waste"
+                                       value="{{ existing_weight.tentative_process_waste if existing_weight else '' }}"
+                                       placeholder="Optional">
+                            </div>
+                            <div class="form-group">
+                                <label>Other Waste</label>
+                                <input type="number" step="0.01" min="0" name="other_waste" id="w_other_waste"
+                                       value="{{ existing_weight.other_waste if existing_weight else '' }}"
+                                       placeholder="Optional">
+                            </div>
+                            <div class="form-group">
+                                <label><strong>Total Waste</strong></label>
+                                <input type="number" step="0.01" id="w_total_waste"
+                                       value="{{ existing_weight.total_waste if existing_weight else '' }}" readonly>
+                            </div>
+                            <div class="form-group">
+                                <label><strong>Net Input</strong></label>
+                                <input type="number" step="0.01" id="w_net_input"
+                                       value="{{ existing_weight.net_input if existing_weight else '' }}" readonly>
+                            </div>
+                            <div class="form-group">
+                                <label><strong>Waste % of Gross Input</strong></label>
+                                <input type="text" id="w_waste_percent"
+                                       value="{{ (existing_weight.waste_percent|string + ' %') if existing_weight else '' }}"
+                                       readonly placeholder="0.00 %">
+                            </div>
+                            <div class="form-group">
+                                <label><strong>Net Input % of Gross Input</strong></label>
+                                <input type="text" id="w_net_percent"
+                                       value="{{ (existing_weight.net_percent|string + ' %') if existing_weight else '' }}"
+                                       readonly placeholder="0.00 %">
+                            </div>
+                        </div>
+                    
+                        <div class="form-actions" style="margin-top:20px;">
+                            <button type="submit" class="btn btn-primary" {% if not my_batches %}disabled{% endif %}>
+                                Save Weight Record
+                            </button>
+                        </div>
+                    </div>
+
 
                 <h4 class="form-section-title">Quality Parameters</h4>
                 <div class="form-grid">
@@ -180,6 +248,49 @@
     </div>
 
     <script>
+        const batchSelect = document.getElementById('batch_id');
+        const section = document.getElementById('measurement-section');
+
+        function toggleSection() {
+            if (batchSelect.value) {
+                section.style.display = 'block';
+            } else {
+                section.style.display = 'none';
+            }
+        }
+
+        function recalc() {
+            const gross = parseFloat(document.getElementById('gross_input').value || '0');
+            const cw = parseFloat(document.getElementById('crushing_waste').value || '0');
+            const st = parseFloat(document.getElementById('sorted_tomato').value || '0');
+            const tpw = parseFloat(document.getElementById('tentative_process_waste').value || '0');
+            const ow = parseFloat(document.getElementById('other_waste').value || '0');
+
+            const totalWaste = st + cw + tpw + ow;
+            const netInput = gross - totalWaste;
+
+            document.getElementById('total_waste').value = totalWaste.toFixed(2);
+            const netField = document.getElementById('net_input');
+            netField.value = netInput.toFixed(2);
+            netField.style.color = netInput < 0 ? '#d32f2f' : '';
+
+            const wastePct = gross > 0 ? (totalWaste / gross) * 100 : 0;
+            const netPct = gross > 0 ? (netInput / gross) * 100 : 0;
+            document.getElementById('waste_percent').value = wastePct.toFixed(2) + ' %';
+            document.getElementById('net_percent').value = netPct.toFixed(2) + ' %';
+        }
+
+        // Reveal/hide measurement section when batch changes
+        batchSelect.addEventListener('change', toggleSection);
+
+        // Recalc on any relevant input
+        ['gross_input', 'sorted_tomato', 'crushing_waste', 'tentative_process_waste', 'other_waste']
+            .forEach(id => document.getElementById(id).addEventListener('input', recalc));
+
+        // On load: show section if a batch is already selected (e.g., after validation error)
+        toggleSection();
+        recalc();
+
         function diffHMS(startId, endId, outId) {
             const s = document.getElementById(startId).value;
             const e = document.getElementById(endId).value;

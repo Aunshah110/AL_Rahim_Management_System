@@ -31,6 +31,7 @@ ALLOWED_ROLES = (
     'Production Manager',
     'Dispatch Manager',
     'Utilities Manager',
+    'Lab Manager',
 )
 USER_ID_PATTERN = re.compile(r'^[A-Za-z0-9_-]{3,50}$')
 
@@ -726,12 +727,30 @@ def production_enter():
         ORDER BY production_date DESC, batch_no ASC
     """, (session['user_id'],))
     my_batches = [r['batch_no'] for r in cur.fetchall()]
+
+    selected_batch = request.args.get('batch', '').strip()
+    existing_weight = None
+    if selected_batch:
+        cur.execute("""
+            SELECT wr.gross_input, wr.sorted_tomato, wr.crushing_waste,
+                   wr.tentative_process_waste, wr.other_waste,
+                   wr.total_waste, wr.net_input,
+                   wr.waste_percent, wr.net_percent
+            FROM weight_records wr
+            JOIN production_batches pb ON pb.id = wr.batch_id
+            WHERE pb.batch_no = %s AND pb.created_by = %s
+        """, (selected_batch, session['user_id']))
+        existing_weight = cur.fetchone()
+
     cur.close()
     conn.close()
 
-    return render_template('production_enter.html', product_types=PRODUCT_TYPES, my_batches=my_batches)
-
-
+    return render_template(
+        'production_enter.html',
+        product_types=PRODUCT_TYPES,
+        my_batches=my_batches,
+        existing_weight=existing_weight,
+    )
 # =========================================================
 # PRODUCTION MANAGER — STEP 2: COMPLETE BATCH DETAILS
 # =========================================================
@@ -836,6 +855,118 @@ def production_details_save():
 
     return redirect(url_for('production_enter', batch=batch_no))
 
+
+# =========================================================
+# PRODUCTION MANAGER — STEP 3: WEIGHT ENTRY (moved from Weight Manager)
+# =========================================================
+@app.route('/production/weight', methods=['POST'])
+@login_required
+@role_required(['Production Manager'])
+def production_weight_save():
+    """
+    Save/update weight record for a batch owned by this Production Manager.
+    Exact same validation & derived-field logic as the old weight_enter().
+    """
+    f = lambda k: request.form.get(k, '').strip()
+    batch_no = f('batch_no')
+
+    if not batch_no:
+        flash('Please select a Batch No.', 'danger')
+        return redirect(url_for('production_enter'))
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+
+    # Ownership check — only the manager who created the batch can enter weights
+    cur.execute(
+        "SELECT id FROM production_batches WHERE batch_no=%s AND created_by=%s",
+        (batch_no, session['user_id'])
+    )
+    row = cur.fetchone()
+    if not row:
+        cur.close(); conn.close()
+        flash('Batch not found or not accessible.', 'danger')
+        return redirect(url_for('production_enter'))
+    batch_id = row['id']
+
+    # ---- Numeric parsing (identical to weight_enter) ----
+    try:
+        gross_input            = float(f('gross_input'))
+        sorted_tomato          = float(f('sorted_tomato'))
+        crushing_waste         = float(f('crushing_waste'))
+        tentative_process_waste = float(f('tentative_process_waste') or 0)
+        other_waste            = float(f('other_waste') or 0)
+    except (ValueError, TypeError):
+        cur.close(); conn.close()
+        flash('One or more numeric fields are invalid.', 'danger')
+        return redirect(url_for('production_enter', batch=batch_no))
+
+    # ---- Server-side validation ----
+    errors = []
+    if (gross_input < 0 or sorted_tomato < 0 or crushing_waste < 0
+            or tentative_process_waste < 0 or other_waste < 0):
+        errors.append('All quantities must be non-negative.')
+
+    total_waste = sorted_tomato + crushing_waste + tentative_process_waste + other_waste
+    net_input = gross_input - total_waste
+    if net_input < 0:
+        errors.append('Net Input cannot be negative (Total Waste exceeds Gross Input).')
+
+    if errors:
+        cur.close(); conn.close()
+        for e in errors:
+            flash(e, 'danger')
+        return redirect(url_for('production_enter', batch=batch_no))
+
+    # ---- Authoritative recalculation (Decimal for precision) ----
+    gross_dec = Decimal(str(gross_input))
+    waste_dec = Decimal(str(total_waste))
+    net_dec   = Decimal(str(net_input))
+    waste_pct, net_pct = _calc_weight_percentages(gross_dec, waste_dec, net_dec)
+
+    try:
+        cur.execute("SELECT id FROM weight_records WHERE batch_id=%s", (batch_id,))
+        existing = cur.fetchone()
+
+        if existing:
+            cur.execute("""
+                UPDATE weight_records SET
+                    gross_input=%s, sorted_tomato=%s,
+                    crushing_waste=%s, tentative_process_waste=%s, other_waste=%s,
+                    total_waste=%s, net_input=%s,
+                    waste_percent=%s, net_percent=%s,
+                    updated_at=CURRENT_TIMESTAMP
+                WHERE batch_id=%s
+            """, (
+                gross_dec, Decimal(str(sorted_tomato)), Decimal(str(crushing_waste)),
+                Decimal(str(tentative_process_waste)), Decimal(str(other_waste)),
+                waste_dec, net_dec, waste_pct, net_pct, batch_id
+            ))
+            msg = f'Weight record for batch "{batch_no}" updated successfully.'
+        else:
+            cur.execute("""
+                INSERT INTO weight_records (
+                    batch_id, gross_input, sorted_tomato,
+                    crushing_waste, tentative_process_waste, other_waste,
+                    total_waste, net_input,
+                    waste_percent, net_percent, created_by
+                ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            """, (
+                batch_id, gross_dec, Decimal(str(sorted_tomato)), Decimal(str(crushing_waste)),
+                Decimal(str(tentative_process_waste)), Decimal(str(other_waste)),
+                waste_dec, net_dec, waste_pct, net_pct, session['user_id']
+            ))
+            msg = f'Weight record for batch "{batch_no}" saved successfully.'
+
+        conn.commit()
+        flash(msg, 'success')
+    except Exception:
+        conn.rollback()
+        flash('Database error while saving weight record.', 'danger')
+    finally:
+        cur.close(); conn.close()
+
+    return redirect(url_for('production_enter', batch=batch_no))
 
 # =========================================================
 # PRODUCTION MANAGER — VIEW RECORDS (aggregated, NULL-safe)

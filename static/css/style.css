@@ -659,6 +659,32 @@ body {
     transform-origin: center;
 }
 
+/* Summary bar above each table */
+.summary-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    background: #f1f8e9;
+    border-left: 4px solid var(--accent-gold);
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+    color: var(--text-dark);
+}
+
+.summary-bar strong {
+    color: var(--dark-green);
+}
+
+/* Totals row in tables */
+.data-table tfoot tr.totals-row td {
+    background: #e8f5e9;
+    color: var(--dark-green);
+    font-weight: 700;
+    border-top: 2px solid var(--primary-green);
+}
+
 
 @keyframes avatar-blink {
 

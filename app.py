@@ -34,6 +34,8 @@ ALLOWED_ROLES = (
     'Lab Manager',
 )
 USER_ID_PATTERN = re.compile(r'^[A-Za-z0-9_-]{3,50}$')
+WEIGHT_PRODUCTS = ('Tomato', 'Mango', 'Pulp', 'Guava')
+VEHICLE_NO_PATTERN = re.compile(r'^[A-Za-z]{3,4}-[0-9]{3,4}$')
 
 bcrypt = Bcrypt(app)
 csrf = CSRFProtect(app)
@@ -98,7 +100,7 @@ def init_db():
         );
     """)
 
-        # --- WEIGHT RECORDS ---
+    # --- WEIGHT RECORDS ---
     cur.execute("""
         CREATE TABLE IF NOT EXISTS weight_records (
             id BIGSERIAL PRIMARY KEY,
@@ -170,6 +172,62 @@ def init_db():
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
     """)
+
+        # --- WEIGHT MANAGER: WEIGHT DATA ---
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS weight_data (
+            serial_no BIGSERIAL PRIMARY KEY,
+            date DATE NOT NULL,
+            party_name VARCHAR(120) NOT NULL,
+            product VARCHAR(30) NOT NULL
+                CHECK (product IN ('Tomato', 'Mango', 'Pulp', 'Guava')),
+            net_weight NUMERIC(12,2) NOT NULL CHECK (net_weight >= 0),
+            vehicle_no VARCHAR(20) NOT NULL,
+            outward_no INTEGER NOT NULL CHECK (outward_no >= 0),
+            rejection NUMERIC(12,2) DEFAULT 0 CHECK (rejection >= 0),
+            location_code VARCHAR(50),
+            created_by VARCHAR(50) NOT NULL REFERENCES users(user_id) ON UPDATE CASCADE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_weight_data_date  ON weight_data(date);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_weight_data_party ON weight_data(party_name);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_weight_data_user  ON weight_data(created_by);")
+
+    # --- WEIGHT MANAGER: WASTE DATA ---
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS waste_data (
+            serial_no BIGSERIAL PRIMARY KEY,
+            date DATE NOT NULL,
+            party_name VARCHAR(120) NOT NULL,
+            product VARCHAR(30) NOT NULL DEFAULT 'Waste',
+            quantity NUMERIC(12,2) NOT NULL CHECK (quantity >= 0),
+            vehicle_no VARCHAR(20),
+            created_by VARCHAR(50) NOT NULL REFERENCES users(user_id) ON UPDATE CASCADE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_waste_data_date ON waste_data(date);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_waste_data_user ON waste_data(created_by);")
+
+    # --- WEIGHT MANAGER: REJECTION DATA ---
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS rejection_data (
+            serial_no BIGSERIAL PRIMARY KEY,
+            date DATE NOT NULL,
+            party_name VARCHAR(120) NOT NULL,
+            product VARCHAR(30) NOT NULL DEFAULT 'Waste',
+            quantity NUMERIC(12,2) NOT NULL CHECK (quantity >= 0),
+            vehicle_no VARCHAR(20),
+            created_by VARCHAR(50) NOT NULL REFERENCES users(user_id) ON UPDATE CASCADE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_rejection_data_date ON rejection_data(date);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_rejection_data_user ON rejection_data(created_by);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_store_created_by ON store_records(created_by);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_admin_created_by ON admin_records(created_by);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_utilities_created_by ON utilities_records(created_by);")
@@ -2279,6 +2337,462 @@ def _batch_options_all():
     conn.close()
     return rows
 
+def _parse_date(s):
+    try:
+        return datetime.strptime((s or '').strip(), '%Y-%m-%d').date()
+    except (ValueError, TypeError):
+        return None
+
+
+def _vehicle_ok(v):
+    return bool(v) and bool(VEHICLE_NO_PATTERN.match(v.strip()))
+
+
+@app.route('/weight/enter', methods=['GET'])
+@login_required
+@role_required(['Weight Manager'])
+def weight_enter():
+    return render_template('weight_enter.html', products=WEIGHT_PRODUCTS)
+
+
+# ---------- Section 1: Weight Data ----------
+@app.route('/weight/data/save', methods=['POST'])
+@login_required
+@role_required(['Weight Manager'])
+def weight_data_save():
+    f = lambda k: request.form.get(k, '').strip()
+    date_obj = _parse_date(f('date'))
+    party    = f('party_name')
+    product  = f('product')
+    vehicle  = f('vehicle_no')
+    loc      = f('location_code') or None
+
+    errors = []
+    if not date_obj:                     errors.append('Date is required and must be valid.')
+    if not party:                        errors.append('Party Name is required.')
+    if product not in WEIGHT_PRODUCTS:   errors.append('Invalid Product.')
+    if not _vehicle_ok(vehicle):         errors.append('Vehicle No. must match format LLL-NNN or LLLL-NNNN (e.g. ABC-123).')
+
+    net_w, e  = _to_dec(f('net_weight'), 'Net Weight'); errors += [e] if e else []
+    rej, e    = _to_dec(f('rejection') or '0', 'Rejection'); errors += [e] if e else []
+    out_no, e = _to_int(f('outward_no'), 'Outward No.', required=True); errors += [e] if e else []
+
+    if net_w is None or net_w < 0: errors.append('Net Weight must be a non-negative number.')
+    if rej is None: rej = Decimal('0')
+    if rej < 0: errors.append('Rejection must be non-negative.')
+    if out_no is not None and out_no < 0: errors.append('Outward No. must be non-negative.')
+
+    if errors:
+        for e in errors:
+            flash(e, 'danger')
+        return redirect(url_for('weight_enter'))
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            INSERT INTO weight_data
+                (date, party_name, product, net_weight, vehicle_no,
+                 outward_no, rejection, location_code, created_by)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            RETURNING serial_no
+        """, (date_obj, party, product, net_w, vehicle.upper(),
+              out_no, rej, loc, session['user_id']))
+        serial = cur.fetchone()['serial_no']
+        conn.commit()
+        flash(f'Weight Data saved (Serial No. {serial}).', 'success')
+    except Exception:
+        conn.rollback()
+        flash('Database error while saving Weight Data.', 'danger')
+    finally:
+        cur.close(); conn.close()
+
+    return redirect(url_for('weight_enter'))
+
+
+# ---------- Section 2: Waste Data ----------
+@app.route('/weight/waste/save', methods=['POST'])
+@login_required
+@role_required(['Weight Manager'])
+def waste_data_save():
+    f = lambda k: request.form.get(k, '').strip()
+    date_obj = _parse_date(f('date'))
+    party    = f('party_name')
+    vehicle  = f('vehicle_no') or None
+
+    errors = []
+    if not date_obj: errors.append('Date is required and must be valid.')
+    if not party:    errors.append('Party Name is required.')
+    if vehicle and not _vehicle_ok(vehicle):
+        errors.append('Vehicle No. must match format LLL-NNN or LLLL-NNNN if provided.')
+
+    qty, e = _to_dec(f('quantity'), 'Quantity'); errors += [e] if e else []
+    if qty is None or qty < 0: errors.append('Quantity must be a non-negative number.')
+
+    if errors:
+        for e in errors:
+            flash(e, 'danger')
+        return redirect(url_for('weight_enter'))
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            INSERT INTO waste_data
+                (date, party_name, product, quantity, vehicle_no, created_by)
+            VALUES (%s,%s,'Waste',%s,%s,%s)
+            RETURNING serial_no
+        """, (date_obj, party, qty, vehicle.upper() if vehicle else None, session['user_id']))
+        serial = cur.fetchone()['serial_no']
+        conn.commit()
+        flash(f'Waste Data saved (Serial No. {serial}).', 'success')
+    except Exception:
+        conn.rollback()
+        flash('Database error while saving Waste Data.', 'danger')
+    finally:
+        cur.close(); conn.close()
+
+    return redirect(url_for('weight_enter'))
+
+
+# ---------- Section 3: Rejection Data ----------
+@app.route('/weight/rejection/save', methods=['POST'])
+@login_required
+@role_required(['Weight Manager'])
+def rejection_data_save():
+    f = lambda k: request.form.get(k, '').strip()
+    date_obj = _parse_date(f('date'))
+    party    = f('party_name')
+    vehicle  = f('vehicle_no') or None
+
+    errors = []
+    if not date_obj: errors.append('Date is required and must be valid.')
+    if not party:    errors.append('Party Name is required.')
+    if vehicle and not _vehicle_ok(vehicle):
+        errors.append('Vehicle No. must match format LLL-NNN or LLLL-NNNN if provided.')
+
+    qty, e = _to_dec(f('quantity'), 'Quantity'); errors += [e] if e else []
+    if qty is None or qty < 0: errors.append('Quantity must be a non-negative number.')
+
+    if errors:
+        for e in errors:
+            flash(e, 'danger')
+        return redirect(url_for('weight_enter'))
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            INSERT INTO rejection_data
+                (date, party_name, product, quantity, vehicle_no, created_by)
+            VALUES (%s,%s,'Waste',%s,%s,%s)
+            RETURNING serial_no
+        """, (date_obj, party, qty, vehicle.upper() if vehicle else None, session['user_id']))
+        serial = cur.fetchone()['serial_no']
+        conn.commit()
+        flash(f'Rejection Data saved (Serial No. {serial}).', 'success')
+    except Exception:
+        conn.rollback()
+        flash('Database error while saving Rejection Data.', 'danger')
+    finally:
+        cur.close(); conn.close()
+
+    return redirect(url_for('weight_enter'))
+
+
+# ---------- View Records ----------
+@app.route('/weight/records', methods=['GET'])
+@login_required
+@role_required(['Weight Manager'])
+def weight_records():
+    """
+    Filter: start date, end date (required pair) + optional party (Section 1 only).
+    Returns three lists + aggregate totals for each section.
+    """
+    start_raw = request.args.get('start', '').strip()
+    end_raw   = request.args.get('end',   '').strip()
+    party     = request.args.get('party', '').strip()
+    submitted = bool(start_raw or end_raw)
+
+    start_date = _parse_date(start_raw)
+    end_date   = _parse_date(end_raw)
+
+    errors = []
+    if submitted:
+        if not start_date: errors.append('Start Date is required.')
+        if not end_date:   errors.append('End Date is required.')
+        if start_date and end_date and start_date > end_date:
+            errors.append('Start Date must be before or equal to End Date.')
+
+    weight_rows = waste_rows = rejection_rows = []
+    weight_totals = waste_totals = rejection_totals = None
+
+    if submitted and not errors:
+        conn = get_db_connection()
+        cur = conn.cursor()
+
+        # ---------- WEIGHT DATA ----------
+        wsql = """
+            SELECT serial_no, date, party_name, product, net_weight, vehicle_no,
+                   outward_no, rejection, location_code
+            FROM weight_data
+            WHERE created_by = %s AND date BETWEEN %s AND %s
+        """
+        wparams = [session['user_id'], start_date, end_date]
+        if party:
+            wsql += " AND party_name ILIKE %s"
+            wparams.append(f"%{party}%")
+        wsql += " ORDER BY date ASC, serial_no ASC"
+        cur.execute(wsql, wparams)
+        weight_rows = cur.fetchall()
+
+        # Weight totals (same filters as the list)
+        tsql = """
+            SELECT COUNT(*) AS cnt,
+                   COALESCE(SUM(net_weight), 0) AS total_net,
+                   COALESCE(SUM(rejection), 0)  AS total_rejection
+            FROM weight_data
+            WHERE created_by = %s AND date BETWEEN %s AND %s
+        """
+        tparams = [session['user_id'], start_date, end_date]
+        if party:
+            tsql += " AND party_name ILIKE %s"
+            tparams.append(f"%{party}%")
+        cur.execute(tsql, tparams)
+        weight_totals = cur.fetchone()
+
+        # ---------- WASTE DATA (party filter does NOT apply) ----------
+        cur.execute("""
+            SELECT serial_no, date, party_name, product, quantity, vehicle_no
+            FROM waste_data
+            WHERE created_by = %s AND date BETWEEN %s AND %s
+            ORDER BY date ASC, serial_no ASC
+        """, (session['user_id'], start_date, end_date))
+        waste_rows = cur.fetchall()
+
+        cur.execute("""
+            SELECT COUNT(*) AS cnt, COALESCE(SUM(quantity), 0) AS total_quantity
+            FROM waste_data
+            WHERE created_by = %s AND date BETWEEN %s AND %s
+        """, (session['user_id'], start_date, end_date))
+        waste_totals = cur.fetchone()
+
+        # ---------- REJECTION DATA (party filter does NOT apply) ----------
+        cur.execute("""
+            SELECT serial_no, date, party_name, product, quantity, vehicle_no
+            FROM rejection_data
+            WHERE created_by = %s AND date BETWEEN %s AND %s
+            ORDER BY date ASC, serial_no ASC
+        """, (session['user_id'], start_date, end_date))
+        rejection_rows = cur.fetchall()
+
+        cur.execute("""
+            SELECT COUNT(*) AS cnt, COALESCE(SUM(quantity), 0) AS total_quantity
+            FROM rejection_data
+            WHERE created_by = %s AND date BETWEEN %s AND %s
+        """, (session['user_id'], start_date, end_date))
+        rejection_totals = cur.fetchone()
+
+        cur.close(); conn.close()
+
+    return render_template(
+        'weight_records.html',
+        start=start_raw, end=end_raw, party=party,
+        submitted=submitted, errors=errors,
+        weight_rows=weight_rows,
+        waste_rows=waste_rows,
+        rejection_rows=rejection_rows,
+        weight_totals=weight_totals,
+        waste_totals=waste_totals,
+        rejection_totals=rejection_totals,
+    )
+
+def _weight_fetch(section, user_id, start_date, end_date, party=None):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    rows = []
+    if section == 'weight':
+        sql = """SELECT serial_no, date, party_name, product, net_weight,
+                        vehicle_no, outward_no, rejection, location_code
+                 FROM weight_data
+                 WHERE created_by=%s AND date BETWEEN %s AND %s"""
+        params = [user_id, start_date, end_date]
+        if party:
+            sql += " AND party_name ILIKE %s"; params.append(f"%{party}%")
+        sql += " ORDER BY date ASC, serial_no ASC"
+        cur.execute(sql, params); rows = cur.fetchall()
+    elif section == 'waste':
+        cur.execute("""SELECT serial_no, date, party_name, product, quantity, vehicle_no
+                       FROM waste_data WHERE created_by=%s AND date BETWEEN %s AND %s
+                       ORDER BY date ASC, serial_no ASC""",
+                    (user_id, start_date, end_date)); rows = cur.fetchall()
+    elif section == 'rejection':
+        cur.execute("""SELECT serial_no, date, party_name, product, quantity, vehicle_no
+                       FROM rejection_data WHERE created_by=%s AND date BETWEEN %s AND %s
+                       ORDER BY date ASC, serial_no ASC""",
+                    (user_id, start_date, end_date)); rows = cur.fetchall()
+    cur.close(); conn.close()
+    return rows
+
+
+@app.route('/weight/records/excel', methods=['GET'])
+@login_required
+@role_required(['Weight Manager'])
+def weight_records_excel():
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    from openpyxl.drawing.image import Image as XLImage
+    from openpyxl.utils import get_column_letter
+
+    start_date = _parse_date(request.args.get('start'))
+    end_date   = _parse_date(request.args.get('end'))
+    party      = (request.args.get('party') or '').strip()
+    section    = (request.args.get('section') or 'all').strip()
+
+    if not start_date or not end_date or start_date > end_date:
+        flash('Invalid date range.', 'danger')
+        return redirect(url_for('weight_records'))
+
+    sections = ['weight', 'waste', 'rejection'] if section == 'all' else [section]
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Weight Records"
+
+    green = PatternFill('solid', fgColor='1B5E20')
+    gold  = PatternFill('solid', fgColor='FBC02D')
+    light = PatternFill('solid', fgColor='F1F8E9')
+    bw    = Font(bold=True, color='FFFFFF', size=11)
+    bd    = Font(bold=True, color='1B5E20', size=10)
+    tf    = Font(bold=True, size=15, color='1B5E20')
+    thin  = Side(border_style='thin', color='BFBFBF')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    center = Alignment(horizontal='center', vertical='center', wrap_text=True)
+
+    logo_path = os.path.join(current_app.root_path, 'static', 'img', 'logo.png')
+    if os.path.exists(logo_path):
+        img = XLImage(logo_path)
+        scale = min(90 / img.width, 90 / img.height)
+        img.width  = int(img.width  * scale)
+        img.height = int(img.height * scale)
+        ws.add_image(img, 'A1')
+        ws.row_dimensions[1].height = 50
+
+    ws.merge_cells('B2:J2')
+    ws['B2'] = "AL-RAHIM AGRI PROCESSING PVT. LTD."
+    ws['B2'].font = tf; ws['B2'].alignment = center
+    ws.merge_cells('B3:J3')
+    ws['B3'] = f"Weight Manager Records — {start_date} to {end_date}"
+    ws['B3'].font = Font(italic=True, size=10, color='546E7A'); ws['B3'].alignment = center
+
+    row = 5
+    headers_map = {
+        'weight':    ["Serial No.", "Date", "Party Name", "Product", "Net Weight (KG)",
+                      "Vehicle No.", "Outward No.", "Rejection (KG)", "Location Code"],
+        'waste':     ["Serial No.", "Date", "Party Name", "Product", "Quantity (KG)", "Vehicle No."],
+        'rejection': ["Serial No.", "Date", "Party Name", "Product", "Quantity (KG)", "Vehicle No."],
+    }
+    titles = {'weight': "1. Weight Data", 'waste': "2. Waste Data", 'rejection': "3. Rejection Data"}
+
+    for sec in sections:
+        ws.merge_cells(start_row=row, start_column=2, end_row=row, end_column=10)
+        c = ws.cell(row=row, column=2, value=titles[sec])
+        c.font = bw; c.fill = green; c.alignment = center
+        for col in range(2, 11):
+            ws.cell(row=row, column=col).fill = green
+            ws.cell(row=row, column=col).border = border
+        row += 1
+
+        headers = headers_map[sec]
+        for i, h in enumerate(headers, start=2):
+            c = ws.cell(row=row, column=i, value=h)
+            c.font = bw; c.fill = gold; c.border = border; c.alignment = center
+        row += 1
+
+        rows = _weight_fetch(sec, session['user_id'], start_date, end_date, party)
+        for r in rows:
+            vals = [r['serial_no'], str(r['date']), r['party_name'], r['product']]
+            if sec == 'weight':
+                vals += [float(r['net_weight']), r['vehicle_no'], r['outward_no'],
+                         float(r['rejection'] or 0), r['location_code'] or '']
+            else:
+                vals += [float(r['quantity']), r['vehicle_no'] or '']
+            for i, v in enumerate(vals, start=2):
+                c = ws.cell(row=row, column=i, value=v)
+                c.border = border; c.alignment = center
+            row += 1
+        if not rows:
+            ws.cell(row=row, column=2, value="No records.").font = Font(italic=True, color='607D8B')
+            row += 1
+        row += 1
+
+    ws.column_dimensions['A'].width = 12
+    ws.column_dimensions['B'].width = 12
+    ws.column_dimensions['C'].width = 14
+    ws.column_dimensions['D'].width = 24
+    ws.column_dimensions['E'].width = 14
+    for i in range(6, 11):
+        ws.column_dimensions[get_column_letter(i)].width = 16
+
+    output = io.BytesIO()
+    wb.save(output); output.seek(0)
+    return send_file(
+        output, as_attachment=True,
+        download_name=f"Weight_Records_{section}_{start_date}_{end_date}.xlsx",
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+
+
+@app.route('/weight/records/pdf', methods=['GET'])
+@login_required
+@role_required(['Weight Manager'])
+def weight_records_pdf():
+    start_date = _parse_date(request.args.get('start'))
+    end_date   = _parse_date(request.args.get('end'))
+    party      = (request.args.get('party') or '').strip()
+    section    = (request.args.get('section') or 'all').strip()
+
+    if not start_date or not end_date or start_date > end_date:
+        flash('Invalid date range.', 'danger')
+        return redirect(url_for('weight_records'))
+
+    sections = ['weight', 'waste', 'rejection'] if section == 'all' else [section]
+    data = {}
+    for sec in sections:
+        data[sec] = _weight_fetch(sec, session['user_id'], start_date, end_date, party)
+
+    logo_path = os.path.join(current_app.root_path, 'static', 'img', 'logo.png')
+    logo_url = 'file:///' + logo_path.replace('\\', '/') if os.path.exists(logo_path) else ''
+
+    html = render_template(
+        'weight_records_pdf.html',
+        data=data, sections=sections, party=party,
+        start_date=start_date, end_date=end_date, logo_url=logo_url,
+    )
+
+    from xhtml2pdf import pisa
+
+    def link_callback(uri, rel):
+        if uri.startswith('file:///'):
+            return uri.replace('file:///', '')
+        if uri.startswith('/'):
+            return os.path.join(current_app.root_path, uri.lstrip('/').replace('/', os.sep))
+        if os.path.exists(uri):
+            return uri
+        return os.path.join(current_app.root_path, 'static', uri)
+
+    result = io.BytesIO()
+    pisa_status = pisa.CreatePDF(html, dest=result, encoding='utf-8', link_callback=link_callback)
+    if pisa_status.err:
+        flash('PDF generation failed.', 'danger')
+        return redirect(url_for('weight_records'))
+
+    result.seek(0)
+    return send_file(
+        result, as_attachment=True,
+        download_name=f"Weight_Records_{section}_{start_date}_{end_date}.pdf",
+        mimetype='application/pdf'
+    )
 # =========================================================
 # UTILITIES MANAGER (formerly Electrical Manager)
 # =========================================================

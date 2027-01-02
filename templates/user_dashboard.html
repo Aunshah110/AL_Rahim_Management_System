@@ -33,8 +33,8 @@
                 <a href="{{ url_for('production_statistics') }}"><i class="bi bi-bar-chart-line"></i> Statistics &amp; Reports</a>
                 <a href="{{ url_for('production_insights') }}"><i class="bi bi-graph-up-arrow"></i> Insights &amp; Graphs</a>
             {% elif session['role'] == 'Weight Manager' %}
-                <!-- <a href="{{ url_for('weight_enter') }}"><i class="bi bi-plus-square"></i> Enter Details</a>
-                <a href="{{ url_for('weight_records') }}"><i class="bi bi-list"></i> View Records</a> -->
+                <a href="{{ url_for('weight_enter') }}"><i class="bi bi-plus-square"></i> Enter Details</a>
+                <a href="{{ url_for('weight_records') }}"><i class="bi bi-list"></i> View Records</a>
             {% elif session['role'] == 'Utilities Manager' %}
                 <a href="{{ url_for('utilities_enter') }}"><i class="bi bi-plus-square"></i> Enter Details</a>
                 <a href="{{ url_for('utilities_records') }}"><i class="bi bi-list"></i> View Records</a>

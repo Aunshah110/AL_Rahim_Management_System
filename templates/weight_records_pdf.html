@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Weight Manager Records</title>
+    <style>
+        @page { size: A4 landscape; margin: 10mm 8mm; }
+        * { box-sizing: border-box; margin: 0; padding: 0;
+            font-family: 'Segoe UI', Arial, sans-serif; }
+        body { color: #263238; font-size: 8pt; }
+        .report-header { display: flex; align-items: center; gap: 12px;
+            border-bottom: 2px solid #1b5e20; padding-bottom: 8px; margin-bottom: 10px; }
+        .report-header img { width: 50px; height: 50px; }
+        .report-header h2 { color: #1b5e20; font-size: 12pt; }
+        .report-header p { color: #607d8b; font-size: 8pt; margin-top: 2px; }
+        .meta { font-size: 8pt; margin-bottom: 10px; color: #455a64; }
+        h3.sec { background: #2e7d32; color: #fff; padding: 5px 8px; font-size: 9pt;
+            margin: 12px 0 6px; letter-spacing: .4px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #cfd8dc; padding: 3px 5px; text-align: center;
+            vertical-align: middle; word-break: break-word; }
+        thead th { background: #1b5e20; color: #fff; font-size: 7pt; font-weight: 700; }
+        tbody td { font-size: 7.5pt; }
+    </style>
+</head>
+<body>
+    <div class="report-header">
+        {% if logo_url %}<img src="{{ logo_url }}" alt="Logo">{% endif %}
+        <div>
+            <h2>AL-RAHIM AGRI PROCESSING PVT. LTD.</h2>
+            <p>Weight Manager Records</p>
+        </div>
+    </div>
+    <div class="meta">
+        <strong>Date Range:</strong> {{ start_date }} to {{ end_date }}
+        {% if party %}&nbsp;|&nbsp;<strong>Party Filter (Section 1):</strong> {{ party }}{% endif %}
+    </div>
+
+    {% if 'weight' in sections %}
+    <h3 class="sec">1. Weight Data</h3>
+    <table>
+        <thead><tr>
+            <th>Serial No.</th><th>Date</th><th>Party Name</th><th>Product</th>
+            <th>Net Weight (KG)</th><th>Vehicle No.</th><th>Outward No.</th>
+            <th>Rejection (KG)</th><th>Location Code</th>
+        </tr></thead>
+        <tbody>
+        {% for r in data['weight'] %}
+            <tr>
+                <td>{{ r.serial_no }}</td><td>{{ r.date }}</td><td>{{ r.party_name }}</td>
+                <td>{{ r.product }}</td><td>{{ '%.2f'|format(r.net_weight) }}</td>
+                <td>{{ r.vehicle_no }}</td><td>{{ r.outward_no }}</td>
+                <td>{{ '%.2f'|format(r.rejection) }}</td><td>{{ r.location_code or '—' }}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="9">No records found.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    {% if 'waste' in sections %}
+    <h3 class="sec">2. Waste Data</h3>
+    <table>
+        <thead><tr>
+            <th>Serial No.</th><th>Date</th><th>Party Name</th><th>Product</th>
+            <th>Quantity (KG)</th><th>Vehicle No.</th>
+        </tr></thead>
+        <tbody>
+        {% for r in data['waste'] %}
+            <tr>
+                <td>{{ r.serial_no }}</td><td>{{ r.date }}</td><td>{{ r.party_name }}</td>
+                <td>{{ r.product }}</td><td>{{ '%.2f'|format(r.quantity) }}</td>
+                <td>{{ r.vehicle_no or '—' }}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="6">No records found.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    {% if 'rejection' in sections %}
+    <h3 class="sec">3. Rejection Data</h3>
+    <table>
+        <thead><tr>
+            <th>Serial No.</th><th>Date</th><th>Party Name</th><th>Product</th>
+            <th>Quantity (KG)</th><th>Vehicle No.</th>
+        </tr></thead>
+        <tbody>
+        {% for r in data['rejection'] %}
+            <tr>
+                <td>{{ r.serial_no }}</td><td>{{ r.date }}</td><td>{{ r.party_name }}</td>
+                <td>{{ r.product }}</td><td>{{ '%.2f'|format(r.quantity) }}</td>
+                <td>{{ r.vehicle_no or '—' }}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="6">No records found.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</body>
+</html>

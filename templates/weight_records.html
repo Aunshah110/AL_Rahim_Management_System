@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weight Records - Al-Rahim Agri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
+                <h3>AL-RAHIM AGRI</h3>
+            </div>
+            <nav class="nav-links">
+                <a href="{{ url_for('user_dashboard') }}">📊 My Dashboard</a>
+                <a href="{{ url_for('weight_enter') }}">📝 Enter Details</a>
+                <a href="{{ url_for('weight_records') }}" class="active">📁 View Records</a>
+                <a href="{{ url_for('user_profile') }}">🔒 Profile & Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">🚪 Logout</a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-header">
+                <h1>Weight Records</h1>
+                <p class="subtitle">Filter by date range; optionally narrow Weight Data by party.</p>
+            </header>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- Filter -->
+            <div class="card" style="margin-bottom:25px;">
+                <h3>Filter Records</h3>
+                <form method="GET" action="{{ url_for('weight_records') }}" class="form-grid">
+                    <div class="form-group"><label>Start Date *</label><input type="date" name="start" value="{{ start }}" required></div>
+                    <div class="form-group"><label>End Date *</label><input type="date" name="end" value="{{ end }}" required></div>
+                    <div class="form-group"><label>Party Name (Section 1 only)</label><input type="text" name="party" value="{{ party }}" placeholder="Optional"></div>
+                    <div class="form-group form-actions"><label>&nbsp;</label><button type="submit" class="btn btn-primary">Show Records</button></div>
+                </form>
+                {% if errors %}{% for e in errors %}<div class="alert alert-danger" style="margin-top:10px;">{{ e }}</div>{% endfor %}{% endif %}
+            </div>
+
+            {% if submitted and not errors %}
+            <div class="report-actions">
+                <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party) }}" class="btn btn-primary">⬇️ Download Excel (All)</a>
+                <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party) }}" class="btn btn-secondary">⬇️ Download PDF (All)</a>
+            </div>
+
+            <!-- Table 1: Weight Data -->
+            <div class="card" style="margin-bottom:25px;">
+                <div class="records-header">
+                    <h3>1. Weight Data</h3>
+                    <div class="report-actions" style="margin-bottom:0;">
+                        <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party, section='weight') }}" class="btn btn-primary btn-sm">⬇️ Excel</a>
+                        <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party, section='weight') }}" class="btn btn-secondary btn-sm">⬇️ PDF</a>
+                    </div>
+                </div>
+
+                {% if weight_totals %}
+                <div class="summary-bar">
+                    <span><strong>Records:</strong> {{ weight_totals.cnt }}</span>
+                    <span><strong>Total Net Weight:</strong> {{ '%.2f'|format(weight_totals.total_net) }} KG</span>
+                    <span><strong>Total Rejection:</strong> {{ '%.2f'|format(weight_totals.total_rejection) }} KG</span>
+                </div>
+                {% endif %}
+
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Serial No.</th><th>Date</th><th>Party Name</th><th>Product</th>
+                                <th>Net Weight (KG)</th><th>Vehicle No.</th><th>Outward No.</th>
+                                <th>Rejection (KG)</th><th>Location Code</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in weight_rows %}
+                            <tr>
+                                <td>{{ r.serial_no }}</td><td>{{ r.date }}</td><td>{{ r.party_name }}</td>
+                                <td>{{ r.product }}</td><td>{{ '%.2f'|format(r.net_weight) }}</td>
+                                <td>{{ r.vehicle_no }}</td><td>{{ r.outward_no }}</td>
+                                <td>{{ '%.2f'|format(r.rejection) }}</td><td>{{ r.location_code or '—' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="9" style="text-align:center; color:var(--muted);">No records found.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                        {% if weight_rows and weight_totals %}
+                        <tfoot>
+                            <tr class="totals-row">
+                                <td colspan="4"><strong>Total ({{ weight_totals.cnt }} records)</strong></td>
+                                <td><strong>{{ '%.2f'|format(weight_totals.total_net) }}</strong></td>
+                                <td colspan="2"></td>
+                                <td><strong>{{ '%.2f'|format(weight_totals.total_rejection) }}</strong></td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+
+            <!-- Table 2: Waste Data -->
+            <div class="card" style="margin-bottom:25px;">
+                <div class="records-header">
+                    <h3>2. Waste Data</h3>
+                    <div class="report-actions" style="margin-bottom:0;">
+                        <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party, section='waste') }}" class="btn btn-primary btn-sm">⬇️ Excel</a>
+                        <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party, section='waste') }}" class="btn btn-secondary btn-sm">⬇️ PDF</a>
+                    </div>
+                </div>
+
+                {% if waste_totals %}
+                <div class="summary-bar">
+                    <span><strong>Records:</strong> {{ waste_totals.cnt }}</span>
+                    <span><strong>Total Quantity:</strong> {{ '%.2f'|format(waste_totals.total_quantity) }} KG</span>
+                </div>
+                {% endif %}
+
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Serial No.</th><th>Date</th><th>Party Name</th><th>Product</th>
+                                <th>Quantity (KG)</th><th>Vehicle No.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in waste_rows %}
+                            <tr>
+                                <td>{{ r.serial_no }}</td><td>{{ r.date }}</td><td>{{ r.party_name }}</td>
+                                <td>{{ r.product }}</td><td>{{ '%.2f'|format(r.quantity) }}</td>
+                                <td>{{ r.vehicle_no or '—' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6" style="text-align:center; color:var(--muted);">No records found.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                        {% if waste_rows and waste_totals %}
+                        <tfoot>
+                            <tr class="totals-row">
+                                <td colspan="4"><strong>Total ({{ waste_totals.cnt }} records)</strong></td>
+                                <td><strong>{{ '%.2f'|format(waste_totals.total_quantity) }}</strong></td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+
+            <!-- Table 3: Rejection Data -->
+            <div class="card" style="margin-bottom:25px;">
+                <div class="records-header">
+                    <h3>3. Rejection Data</h3>
+                    <div class="report-actions" style="margin-bottom:0;">
+                        <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party, section='rejection') }}" class="btn btn-primary btn-sm">⬇️ Excel</a>
+                        <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party, section='rejection') }}" class="btn btn-secondary btn-sm">⬇️ PDF</a>
+                    </div>
+                </div>
+
+                {% if rejection_totals %}
+                <div class="summary-bar">
+                    <span><strong>Records:</strong> {{ rejection_totals.cnt }}</span>
+                    <span><strong>Total Quantity:</strong> {{ '%.2f'|format(rejection_totals.total_quantity) }} KG</span>
+                </div>
+                {% endif %}
+
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Serial No.</th><th>Date</th><th>Party Name</th><th>Product</th>
+                                <th>Quantity (KG)</th><th>Vehicle No.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in rejection_rows %}
+                            <tr>
+                                <td>{{ r.serial_no }}</td><td>{{ r.date }}</td><td>{{ r.party_name }}</td>
+                                <td>{{ r.product }}</td><td>{{ '%.2f'|format(r.quantity) }}</td>
+                                <td>{{ r.vehicle_no or '—' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6" style="text-align:center; color:var(--muted);">No records found.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                        {% if rejection_rows and rejection_totals %}
+                        <tfoot>
+                            <tr class="totals-row">
+                                <td colspan="4"><strong>Total ({{ rejection_totals.cnt }} records)</strong></td>
+                                <td><strong>{{ '%.2f'|format(rejection_totals.total_quantity) }}</strong></td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+            {% else %}
+            <div class="card"><p style="color:var(--muted);">Select a date range and click <strong>Show Records</strong>.</p></div>
+            {% endif %}
+        </main>
+    </div>
+</body>
+</html>

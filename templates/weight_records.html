@@ -3,26 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Weight Records - Al-Rahim Agri</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
+    <title>Weight Manager</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.2/font/bootstrap-icons.min.css">
 </head>
 <body>
     <div class="dashboard-layout">
         <aside class="sidebar">
+            <button type="button" class="sidebar-toggle" aria-label="Toggle navigation menu" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
             <div class="sidebar-logo">
                 <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
                 <h3>AL-RAHIM AGRI</h3>
             </div>
             <nav class="nav-links">
-                <a href="{{ url_for('user_dashboard') }}">📊 My Dashboard</a>
-                <a href="{{ url_for('weight_enter') }}">📝 Enter Details</a>
-                <a href="{{ url_for('weight_records') }}" class="active">📁 View Records</a>
-                <a href="{{ url_for('user_profile') }}">🔒 Profile & Password</a>
-                <a href="{{ url_for('logout') }}" class="logout-btn">🚪 Logout</a>
+                <a href="{{ url_for('user_dashboard') }}"><i class="bi bi-grid-1x2"></i>My Dashboard</a>
+                <a href="{{ url_for('weight_enter') }}"><i class="bi bi-plus-square"></i>Enter Details</a>
+                <a href="{{ url_for('weight_records') }}"><i class="bi bi-list"></i>View Records</a>
+                <a href="{{ url_for('user_profile') }}"><i class="bi bi-person-badge"></i>Profile & Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn"><i class="bi bi-box-arrow-right"></i>Logout</a>
             </nav>
         </aside>
 
-        <main class="main-content">
+        <main class="main-content weight-records-page">
             <header class="top-header">
                 <h1>Weight Records</h1>
                 <p class="subtitle">Filter by date range; optionally narrow Weight Data by party.</p>
@@ -50,8 +60,8 @@
 
             {% if submitted and not errors %}
             <div class="report-actions">
-                <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party) }}" class="btn btn-primary">⬇️ Download Excel (All)</a>
-                <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party) }}" class="btn btn-secondary">⬇️ Download PDF (All)</a>
+                <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party) }}" class="btn btn-primary"><i class="bi bi-download"></i>Download Excel (All)</a>
+                <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party) }}" class="btn btn-secondary"><i class="bi bi-download"></i>Download PDF (All)</a>
             </div>
 
             <!-- Table 1: Weight Data -->
@@ -59,8 +69,8 @@
                 <div class="records-header">
                     <h3>1. Weight Data</h3>
                     <div class="report-actions" style="margin-bottom:0;">
-                        <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party, section='weight') }}" class="btn btn-primary btn-sm">⬇️ Excel</a>
-                        <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party, section='weight') }}" class="btn btn-secondary btn-sm">⬇️ PDF</a>
+                        <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party, section='weight') }}" class="btn btn-primary btn-sm"><i class="bi bi-download"></i> Excel</a>
+                        <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party, section='weight') }}" class="btn btn-secondary btn-sm"><i class="bi bi-download"></i> PDF</a>
                     </div>
                 </div>
 
@@ -73,7 +83,7 @@
                 {% endif %}
 
                 <div class="table-responsive">
-                    <table class="data-table">
+                    <table class="data-table weight-data-table">
                         <thead>
                             <tr>
                                 <th>Serial No.</th><th>Date</th><th>Party Name</th><th>Product</th>
@@ -113,8 +123,8 @@
                 <div class="records-header">
                     <h3>2. Waste Data</h3>
                     <div class="report-actions" style="margin-bottom:0;">
-                        <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party, section='waste') }}" class="btn btn-primary btn-sm">⬇️ Excel</a>
-                        <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party, section='waste') }}" class="btn btn-secondary btn-sm">⬇️ PDF</a>
+                        <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party, section='waste') }}" class="btn btn-primary btn-sm"><i class="bi bi-download"></i> Excel</a>
+                        <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party, section='waste') }}" class="btn btn-secondary btn-sm"><i class="bi bi-download"></i> PDF</a>
                     </div>
                 </div>
 
@@ -126,7 +136,7 @@
                 {% endif %}
 
                 <div class="table-responsive">
-                    <table class="data-table">
+                    <table class="data-table weight-simple-table">
                         <thead>
                             <tr>
                                 <th>Serial No.</th><th>Date</th><th>Party Name</th><th>Product</th>
@@ -162,8 +172,8 @@
                 <div class="records-header">
                     <h3>3. Rejection Data</h3>
                     <div class="report-actions" style="margin-bottom:0;">
-                        <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party, section='rejection') }}" class="btn btn-primary btn-sm">⬇️ Excel</a>
-                        <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party, section='rejection') }}" class="btn btn-secondary btn-sm">⬇️ PDF</a>
+                        <a href="{{ url_for('weight_records_excel', start=start, end=end, party=party, section='rejection') }}" class="btn btn-primary btn-sm"><i class="bi bi-download"></i>Excel</a>
+                        <a href="{{ url_for('weight_records_pdf',   start=start, end=end, party=party, section='rejection') }}" class="btn btn-secondary btn-sm"><i class="bi bi-download"></i> PDF</a>
                     </div>
                 </div>
 
@@ -175,7 +185,7 @@
                 {% endif %}
 
                 <div class="table-responsive">
-                    <table class="data-table">
+                    <table class="data-table weight-simple-table">
                         <thead>
                             <tr>
                                 <th>Serial No.</th><th>Date</th><th>Party Name</th><th>Product</th>
@@ -210,5 +220,6 @@
             {% endif %}
         </main>
     </div>
+    <script src="{{ url_for('static', filename='js/responsive.js') }}"></script>
 </body>
 </html>

@@ -2863,3 +2863,114 @@ body {
         opacity: 1
     }
 }
+
+/* Weight records: keep section titles and their exports clearly separated. */
+.weight-records-page > .report-actions {
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+}
+
+.weight-records-page .records-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    text-align: center;
+    gap: 12px 18px;
+}
+
+.weight-records-page .records-header h3 {
+    grid-column: 2;
+    justify-content: center;
+    text-align: center;
+}
+
+.weight-records-page .records-header .report-actions {
+    display: flex;
+    grid-column: 3;
+    justify-self: end;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 0;
+}
+
+.weight-records-page .records-header .report-actions .btn {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 76px;
+    white-space: nowrap;
+}
+
+.weight-records-page .table-responsive {
+    margin-top: 16px;
+}
+
+.weight-records-page .data-table {
+    table-layout: auto;
+    min-width: 760px;
+}
+
+.weight-records-page .weight-data-table {
+    min-width: 1120px;
+}
+
+.weight-records-page .data-table th,
+.weight-records-page .data-table td {
+    padding: 13px 15px;
+    line-height: 1.45;
+}
+
+.weight-records-page .data-table td {
+    white-space: nowrap;
+}
+
+.weight-records-page .data-table td:nth-child(3) {
+    min-width: 170px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.weight-records-page .weight-data-table td:nth-child(1),
+.weight-records-page .weight-data-table td:nth-child(2),
+.weight-records-page .weight-data-table td:nth-child(6),
+.weight-records-page .weight-data-table td:nth-child(7),
+.weight-records-page .weight-simple-table td:nth-child(1),
+.weight-records-page .weight-simple-table td:nth-child(2),
+.weight-records-page .weight-simple-table td:nth-child(6) {
+    text-align: center;
+}
+
+.weight-records-page .weight-data-table td:nth-child(5),
+.weight-records-page .weight-data-table td:nth-child(8),
+.weight-records-page .weight-simple-table td:nth-child(5) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.weight-records-page .data-table tfoot td {
+    background: #edf5e7;
+    color: var(--dark-green);
+    font-weight: 700;
+    border-top: 2px solid #c5dac0;
+}
+
+@media (max-width: 520px) {
+    .weight-records-page .records-header {
+        align-items: flex-start;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .weight-records-page .records-header h3 {
+        grid-column: 1;
+        justify-self: center;
+        width: 100%;
+    }
+
+    .weight-records-page .records-header .report-actions {
+        grid-column: 1;
+        width: 100%;
+        justify-content: flex-end;
+    }
+}

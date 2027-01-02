@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8">
+<style>
+@page { size: A4 landscape; margin: 10mm 8mm; }
+body { font-family: Arial, sans-serif; font-size: 7.5pt; color: #263238; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #cfd8dc; padding: 3px 5px; text-align: center; }
+thead th { background: #1b5e20; color: #fff; }
+h2 { color: #1b5e20; }
+</style></head>
+<body>
+    <h2>AL-RAHIM AGRI PROCESSING PVT. LTD. — Tank Analysis</h2>
+    <table>
+        <thead><tr>
+            <th>Serial No.</th><th>Batch</th><th>Fruit</th><th>Date</th>
+            <th>Start</th><th>End</th>
+            <th>T1 pH</th><th>T1 Brix</th><th>T1 Acidity</th><th>T1 Remarks</th>
+            <th>T2 pH</th><th>T2 Brix</th><th>T2 Acidity</th><th>T2 Remarks</th>
+            <th>T3 pH</th><th>T3 Brix</th><th>T3 Acidity</th><th>T3 Remarks</th>
+        </tr></thead>
+        <tbody>
+        {% for r in rows %}
+            <tr>
+                <td>{{ r.serial_no }}</td><td>{{ r.batch_no }}</td><td>{{ r.fruit_type }}</td><td>{{ r.date }}</td>
+                <td>{{ r.start_time }}</td><td>{{ r.end_time }}</td>
+                <td>{{ r.t1_ph }}</td><td>{{ r.t1_brix }}</td><td>{{ r.t1_acidity }}</td><td>{{ r.t1_remarks or '—' }}</td>
+                <td>{{ r.t2_ph }}</td><td>{{ r.t2_brix }}</td><td>{{ r.t2_acidity }}</td><td>{{ r.t2_remarks or '—' }}</td>
+                <td>{{ r.t3_ph }}</td><td>{{ r.t3_brix }}</td><td>{{ r.t3_acidity }}</td><td>{{ r.t3_remarks or '—' }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</body></html>

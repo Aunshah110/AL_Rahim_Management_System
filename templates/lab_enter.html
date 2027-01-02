@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lab Entry - Al-Rahim Agri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
+                <h3>AL-RAHIM AGRI</h3>
+            </div>
+            <nav class="nav-links">
+                <a href="{{ url_for('user_dashboard') }}">📊 My Dashboard</a>
+                <a href="{{ url_for('lab_enter') }}" class="active">📝 Enter Details</a>
+                <a href="{{ url_for('lab_tank_records') }}">📁 View Tank Records</a>
+                <a href="{{ url_for('lab_evaporator_records') }}">📁 View Evaporator Records</a>
+                <a href="{{ url_for('lab_filling_records') }}">📁 View Filling Records</a>
+                <a href="{{ url_for('user_profile') }}">🔒 Profile & Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">🚪 Logout</a>
+            </nav>
+            <div class="user-badge">
+                <p><strong>{{ session['full_name'] }}</strong></p>
+                <span>ID: {{ session['user_id'] }} | {{ session['role'] }}</span>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-header">
+                <h1>Lab Entry</h1>
+                <p class="subtitle">Record Tank, Evaporator, and Filling analyses separately.</p>
+            </header>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- ============ SECTION 1: TANK ANALYSIS ============ -->
+            <form method="POST" action="{{ url_for('lab_tank_save') }}" class="card" style="margin-bottom:25px;" id="tankForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="records-header"><h3>Section 1 — Tank Analysis</h3></div>
+
+                <div class="form-grid">
+                    <div class="form-group"><label>Serial No.</label><input type="text" value="Auto" disabled></div>
+                    <div class="form-group">
+                        <label>Batch No. *</label>
+                        <select name="batch_id" id="tank_batch" required>
+                            <option value="" disabled selected>-- Select Batch --</option>
+                            {% for b in batches %}
+                                <option value="{{ b.id }}" data-product="{{ b.product_type }}">
+                                    {{ b.batch_no }} — {{ b.product_type }} ({{ b.production_date }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Fruit Type *</label>
+                        <select name="fruit_type" id="tank_fruit" required>
+                            <option value="" disabled selected>-- Select Fruit --</option>
+                            {% for f in fruits %}<option value="{{ f }}">{{ f }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Date *</label><input type="date" name="date" id="tank_date" required></div>
+                    <div class="form-group"><label>Start Time *</label><input type="time" name="start_time" id="tank_start" required></div>
+                    <div class="form-group"><label>End Time *</label><input type="time" name="end_time" id="tank_end" required></div>
+                </div>
+
+                <h4 class="form-section-title">Tank Readings</h4>
+                <div class="form-grid">
+                    <div class="form-group"><label>Tank 1 — pH *</label><input type="number" step="0.01" name="t1_ph" id="t1_ph" required></div>
+                    <div class="form-group"><label>Tank 1 — Brix *</label><input type="number" step="0.01" name="t1_brix" id="t1_brix" required></div>
+                    <div class="form-group"><label>Tank 1 — Acidity *</label><input type="number" step="0.01" name="t1_acidity" id="t1_acidity" required></div>
+                    <div class="form-group"><label>Tank 1 — Remarks</label><input type="text" name="t1_remarks" id="t1_remarks"></div>
+
+                    <div class="form-group"><label>Tank 2 — pH *</label><input type="number" step="0.01" name="t2_ph" id="t2_ph" required></div>
+                    <div class="form-group"><label>Tank 2 — Brix *</label><input type="number" step="0.01" name="t2_brix" id="t2_brix" required></div>
+                    <div class="form-group"><label>Tank 2 — Acidity *</label><input type="number" step="0.01" name="t2_acidity" id="t2_acidity" required></div>
+                    <div class="form-group"><label>Tank 2 — Remarks</label><input type="text" name="t2_remarks" id="t2_remarks"></div>
+
+                    <div class="form-group"><label>Tank 3 — pH *</label><input type="number" step="0.01" name="t3_ph" id="t3_ph" required></div>
+                    <div class="form-group"><label>Tank 3 — Brix *</label><input type="number" step="0.01" name="t3_brix" id="t3_brix" required></div>
+                    <div class="form-group"><label>Tank 3 — Acidity *</label><input type="number" step="0.01" name="t3_acidity" id="t3_acidity" required></div>
+                    <div class="form-group"><label>Tank 3 — Remarks</label><input type="text" name="t3_remarks" id="t3_remarks"></div>
+                </div>
+
+                <div class="form-actions" style="margin-top:20px;">
+                    <button type="submit" class="btn btn-primary">Save Tank Analysis</button>
+                    <button type="button" class="btn btn-secondary" id="copyTankBtn" style="display:none;">📋 Copy to Clipboard</button>
+                </div>
+            </form>
+
+            <!-- ============ SECTION 2: EVAPORATOR ANALYSIS ============ -->
+            <form method="POST" action="{{ url_for('lab_evaporator_save') }}" class="card" style="margin-bottom:25px;" id="evapForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="records-header"><h3>Section 2 — Evaporator Analysis</h3></div>
+                <div class="form-grid">
+                    <div class="form-group"><label>Serial No.</label><input type="text" value="Auto" disabled></div>
+                    <div class="form-group">
+                        <label>Batch No. *</label>
+                        <select name="batch_id" id="evap_batch" required>
+                            <option value="" disabled selected>-- Select Batch --</option>
+                            {% for b in batches %}
+                                <option value="{{ b.id }}" data-product="{{ b.product_type }}">
+                                    {{ b.batch_no }} — {{ b.product_type }} ({{ b.production_date }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Fruit Type *</label>
+                        <select name="fruit_type" id="evap_fruit" required>
+                            <option value="" disabled selected>-- Select Fruit --</option>
+                            {% for f in fruits %}<option value="{{ f }}">{{ f }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Date *</label><input type="date" name="date" id="evap_date" required></div>
+                    <div class="form-group"><label>Time *</label><input type="time" name="time" id="evap_time" required></div>
+                    <div class="form-group"><label>pH *</label><input type="number" step="0.01" name="ph" id="evap_ph" required></div>
+                    <div class="form-group"><label>Brix *</label><input type="number" step="0.01" name="brix" id="evap_brix" required></div>
+                    <div class="form-group"><label>Acidity *</label><input type="number" step="0.01" name="acidity" id="evap_acidity" required></div>
+                    <div class="form-group"><label>Color a/b</label><input type="number" step="0.01" name="color_ab" id="evap_color_ab"></div>
+                    <div class="form-group"><label>Consistency</label><input type="number" step="0.01" name="consistency" id="evap_consistency"></div>
+                    <div class="form-group"><label>Remarks</label><input type="text" name="remarks" id="evap_remarks"></div>
+                </div>
+                <div class="form-actions" style="margin-top:20px;">
+                    <button type="submit" class="btn btn-primary">Save Evaporator Analysis</button>
+                    <button type="button" class="btn btn-secondary" id="copyEvapBtn" style="display:none;">📋 Copy to Clipboard</button>
+                </div>
+            </form>
+
+            <!-- ============ SECTION 3: FILLING ANALYSIS ============ -->
+            <form method="POST" action="{{ url_for('lab_filling_save') }}" class="card" style="margin-bottom:25px;" id="fillForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="records-header"><h3>Section 3 — Filling Analysis</h3></div>
+                <div class="form-grid">
+                    <div class="form-group"><label>Serial No.</label><input type="text" value="Auto" disabled></div>
+                    <div class="form-group">
+                        <label>Batch No. *</label>
+                        <select name="batch_id" id="fill_batch" required>
+                            <option value="" disabled selected>-- Select Batch --</option>
+                            {% for b in batches %}
+                                <option value="{{ b.id }}" data-product="{{ b.product_type }}">
+                                    {{ b.batch_no }} — {{ b.product_type }} ({{ b.production_date }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Fruit Type *</label>
+                        <select name="fruit_type" id="fill_fruit" required>
+                            <option value="" disabled selected>-- Select Fruit --</option>
+                            {% for f in fruits %}<option value="{{ f }}">{{ f }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Filling Type *</label>
+                        <select name="filling_type" id="fill_type" required>
+                            <option value="" disabled selected>-- Select Type --</option>
+                            {% for t in filling_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Date *</label><input type="date" name="date" id="fill_date" required></div>
+                    <div class="form-group"><label>Time *</label><input type="time" name="time" id="fill_time" required></div>
+                    <div class="form-group"><label>Drum No. *</label><input type="number" step="1" min="0" name="drum_no" id="fill_drum" required></div>
+                    <div class="form-group"><label>pH *</label><input type="number" step="0.01" name="ph" id="fill_ph" required></div>
+                    <div class="form-group"><label>Brix *</label><input type="number" step="0.01" name="brix" id="fill_brix" required></div>
+                    <div class="form-group"><label>Acidity *</label><input type="number" step="0.01" name="acidity" id="fill_acidity" required></div>
+                    <div class="form-group"><label>Consistency *</label><input type="number" step="0.01" name="consistency" id="fill_consistency" required></div>
+                    <div class="form-group"><label>Color L *</label><input type="number" step="0.01" name="color_l" id="fill_color_l" required></div>
+                    <div class="form-group"><label>Color a *</label><input type="number" step="0.01" name="color_a" id="fill_color_a" required></div>
+                    <div class="form-group"><label>Color b *</label><input type="number" step="0.01" name="color_b" id="fill_color_b" required></div>
+                    <div class="form-group"><label>Color a/b *</label><input type="number" step="0.01" name="color_ab" id="fill_color_ab" required></div>
+                    <div class="form-group"><label>Remarks</label><input type="text" name="remarks" id="fill_remarks"></div>
+                </div>
+                <div class="form-actions" style="margin-top:20px;">
+                    <button type="submit" class="btn btn-primary">Save Filling Analysis</button>
+                    <button type="button" class="btn btn-secondary" id="copyFillBtn" style="display:none;">📋 Copy to Clipboard</button>
+                </div>
+            </form>
+        </main>
+    </div>
+
+    <!-- Show/hide the Copy buttons based on server flash -->
+    {% set _has_flash = get_flashed_messages() | length > 0 %}
+
+    <script>
+        // ---- Utility: copy text + visual feedback ----
+        async function copyText(text, btn) {
+            try {
+                await navigator.clipboard.writeText(text);
+                const orig = btn.textContent;
+                btn.textContent = '✅ Copied!';
+                setTimeout(() => { btn.textContent = orig; }, 1500);
+            } catch (err) {
+                alert('Copy failed. Please copy manually:\n\n' + text);
+            }
+        }
+
+        // ---- Show all copy buttons if a save just happened ----
+        const copyButtons = ['copyTankBtn', 'copyEvapBtn', 'copyFillBtn']
+            .map(id => document.getElementById(id));
+        {% if _has_flash %}
+            copyButtons.forEach(b => b.style.display = 'inline-flex');
+        {% endif %}
+
+        // ---- Tank Analysis ----
+        document.getElementById('copyTankBtn').addEventListener('click', (e) => {
+            const date  = document.getElementById('tank_date').value;
+            const start = document.getElementById('tank_start').value;
+            const end   = document.getElementById('tank_end').value;
+            const fruit = document.getElementById('tank_fruit').value;
+            const t1 = [document.getElementById('t1_ph').value, document.getElementById('t1_brix').value, document.getElementById('t1_acidity').value];
+            const t2 = [document.getElementById('t2_ph').value, document.getElementById('t2_brix').value, document.getElementById('t2_acidity').value];
+            const t3 = [document.getElementById('t3_ph').value, document.getElementById('t3_brix').value, document.getElementById('t3_acidity').value];
+
+            const text =
+`Date:  ${date}
+${fruit}
+
+Time. ${start} to ${end}
+           
+             T-1        T-2      T-3
+pH.      ${t1[0]}       ${t2[0]}    ${t3[0]}
+Brix.     ${t1[1]}        ${t2[1]}       ${t3[1]}
+Acidity ${t1[2]}    ${t2[2]}      ${t3[2]}`;
+            copyText(text, e.currentTarget);
+        });
+
+        // ---- Evaporator Analysis ----
+        document.getElementById('copyEvapBtn').addEventListener('click', (e) => {
+            const date = document.getElementById('evap_date').value;
+            const time = document.getElementById('evap_time').value;
+            const brix = document.getElementById('evap_brix').value;
+            const ph   = document.getElementById('evap_ph').value;
+            const ac   = document.getElementById('evap_acidity').value;
+            const cab  = document.getElementById('evap_color_ab').value;
+            const con  = document.getElementById('evap_consistency').value;
+
+            const text =
+`*Evaporator sample*🍅 
+*Date*:  ${date}
+  Time: ${time}
+
+*Chemical Analysis 
+Results
+*1. Brix* ${brix}
+*2. pH* ${ph}
+ 3. Acidity ${ac}
+*4. Color a/b: ${cab}
+*5. Consistency: ${con}cm at 12 brix*`;
+            copyText(text, e.currentTarget);
+        });
+
+        // ---- Filling Analysis ----
+        document.getElementById('copyFillBtn').addEventListener('click', (e) => {
+            const batchOpt = document.getElementById('fill_batch').selectedOptions[0];
+            const batchNo  = batchOpt ? batchOpt.textContent.split(' — ')[0].trim() : '';
+            const type     = document.getElementById('fill_type').value;
+            const date     = document.getElementById('fill_date').value;
+            const time     = document.getElementById('fill_time').value;
+            const drum     = document.getElementById('fill_drum').value;
+            const brix     = document.getElementById('fill_brix').value;
+            const ph       = document.getElementById('fill_ph').value;
+            const ac       = document.getElementById('fill_acidity').value;
+            const cab      = document.getElementById('fill_color_ab').value;
+            const con      = document.getElementById('fill_consistency').value;
+
+            const heading  = type === 'Aseptic Filling'
+                ? 'Tomato Paste Aseptic Filling'
+                : 'Tomato Paste Non-Aseptic Filling';
+
+            const text =
+`*${heading}* 🍅 
+*Batch* ${batchNo}
+*Date*:  ${date}
+  Time:  ${time}
+  Drums No. ${drum}
+
+*Chemical Analysis Results*
+*1. Brix* ${brix}
+*2. Ph*   ${ph}
+*3. Acidity* ${ac}
+*4. Color a/b: ${cab}
+ 5. Consistency: ${con}cm at 12 brix`;
+            copyText(text, e.currentTarget);
+        });
+    </script>
+</body>
+</html>

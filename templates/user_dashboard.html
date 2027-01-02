@@ -44,6 +44,11 @@
             {% elif session['role'] == 'Store Manager' %}
                 <a href="{{ url_for('store_enter') }}"><i class="bi bi-plus-square"></i> Enter Details</a>
                 <a href="{{ url_for('store_records') }}"><i class="bi bi-list"></i> View Records</a>
+            {% elif session['role'] == 'Lab Manager' %}
+                <a href="{{ url_for('lab_enter') }}"><i class="bi bi-plus-square"></i> Enter Details</a>
+                <a href="{{ url_for('lab_tank_records') }}"><i class="bi bi-list"></i> View Tank Records</a>
+                <a href="{{ url_for('lab_evaporator_records') }}"><i class="bi bi-list"></i> View Evaporator Records</a>
+                <a href="{{ url_for('lab_filling_records') }}"><i class="bi bi-list"></i> View Filling Records</a>
             {% endif %}
             <a href="{{ url_for('user_profile') }}"><i class="bi bi-person-badge"></i> Profile & Password</a>
             <a href="{{ url_for('logout') }}" class="logout-btn"><i class="bi bi-box-arrow-right"></i><span>Logout</span></a>

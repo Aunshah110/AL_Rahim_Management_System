@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8">
+<style>
+@page { size: A4 landscape; margin: 8mm 6mm; }
+body { font-family: Arial, sans-serif; font-size: 7pt; color: #263238; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #cfd8dc; padding: 3px 4px; text-align: center; }
+thead th { background: #1b5e20; color: #fff; font-size: 6.5pt; }
+h2 { color: #1b5e20; font-size: 11pt; }
+</style></head>
+<body>
+    <h2>AL-RAHIM AGRI PROCESSING PVT. LTD. — Filling Analysis</h2>
+    <table>
+        <thead><tr>
+            <th>Serial No.</th><th>Batch</th><th>Fruit</th><th>Filling Type</th>
+            <th>Date</th><th>Time</th><th>Drum No.</th>
+            <th>pH</th><th>Brix</th><th>Acidity</th><th>Consistency</th>
+            <th>Color L</th><th>Color a</th><th>Color b</th><th>Color a/b</th><th>Remarks</th>
+        </tr></thead>
+        <tbody>
+        {% for r in rows %}
+            <tr>
+                <td>{{ r.serial_no }}</td><td>{{ r.batch_no }}</td><td>{{ r.fruit_type }}</td>
+                <td>{{ r.filling_type }}</td><td>{{ r.date }}</td><td>{{ r.time }}</td>
+                <td>{{ r.drum_no }}</td>
+                <td>{{ r.ph }}</td><td>{{ r.brix }}</td><td>{{ r.acidity }}</td>
+                <td>{{ r.consistency }}</td>
+                <td>{{ r.color_l }}</td><td>{{ r.color_a }}</td><td>{{ r.color_b }}</td>
+                <td>{{ r.color_ab }}</td>
+                <td>{{ r.remarks or '—' }}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="16">No records found.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</body></html>

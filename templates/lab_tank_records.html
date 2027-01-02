@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tank Records - Al-Rahim Agri</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo">
+                <h3>AL-RAHIM AGRI</h3>
+            </div>
+            <nav class="nav-links">
+                <a href="{{ url_for('user_dashboard') }}">📊 My Dashboard</a>
+                <a href="{{ url_for('lab_enter') }}">📝 Enter Details</a>
+                <a href="{{ url_for('lab_tank_records') }}" class="active">📁 View Tank Records</a>
+                <a href="{{ url_for('lab_evaporator_records') }}">📁 View Evaporator Records</a>
+                <a href="{{ url_for('lab_filling_records') }}">📁 View Filling Records</a>
+                <a href="{{ url_for('user_profile') }}">🔒 Profile & Password</a>
+                <a href="{{ url_for('logout') }}" class="logout-btn">🚪 Logout</a>
+            </nav>
+            <div class="user-badge">
+                <p><strong>{{ session['full_name'] }}</strong></p>
+                <span>ID: {{ session['user_id'] }} | {{ session['role'] }}</span>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-header">
+                <h1>Tank Records</h1>
+                <p class="subtitle">Filter by Batch No., Date Range, and Fruit Type.</p>
+            </header>
+
+            <div class="card" style="margin-bottom:25px;">
+                <h3>Filter</h3>
+                <form method="GET" action="{{ url_for('lab_tank_records') }}" class="form-grid">
+                    <div class="form-group">
+                        <label>Batch No.</label>
+                        <select name="batch_id">
+                            <option value="">All Batches</option>
+                            {% for b in batches %}
+                                <option value="{{ b.id }}" {% if b.id|string == batch_id %}selected{% endif %}>
+                                    {{ b.batch_no }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Start Date</label><input type="date" name="start" value="{{ start }}"></div>
+                    <div class="form-group"><label>End Date</label><input type="date" name="end" value="{{ end }}"></div>
+                    <div class="form-group">
+                        <label>Fruit Type</label>
+                        <select name="fruit_type">
+                            <option value="">All Fruits</option>
+                            {% for f in fruits %}
+                                <option value="{{ f }}" {% if f == fruit_type %}selected{% endif %}>{{ f }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group form-actions">
+                        <label>&nbsp;</label>
+                        <button type="submit" class="btn btn-primary">Show Records</button>
+                    </div>
+                </form>
+            </div>
+
+            {% if rows %}
+            <div class="report-actions">
+                <a href="{{ url_for('lab_tank_excel', batch_id=batch_id, start=start, end=end, fruit_type=fruit_type) }}" class="btn btn-primary">⬇️ Download Excel</a>
+                <a href="{{ url_for('lab_tank_pdf',   batch_id=batch_id, start=start, end=end, fruit_type=fruit_type) }}" class="btn btn-secondary">⬇️ Download PDF</a>
+            </div>
+
+            <div class="card">
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Serial No.</th><th>Batch</th><th>Fruit</th><th>Date</th>
+                                <th>Start</th><th>End</th>
+                                <th>T1 pH</th><th>T1 Brix</th><th>T1 Acidity</th><th>T1 Remarks</th>
+                                <th>T2 pH</th><th>T2 Brix</th><th>T2 Acidity</th><th>T2 Remarks</th>
+                                <th>T3 pH</th><th>T3 Brix</th><th>T3 Acidity</th><th>T3 Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for r in rows %}
+                            <tr>
+                                <td>{{ r.serial_no }}</td><td>{{ r.batch_no }}</td><td>{{ r.fruit_type }}</td><td>{{ r.date }}</td>
+                                <td>{{ r.start_time }}</td><td>{{ r.end_time }}</td>
+                                <td>{{ r.t1_ph }}</td><td>{{ r.t1_brix }}</td><td>{{ r.t1_acidity }}</td><td>{{ r.t1_remarks or '—' }}</td>
+                                <td>{{ r.t2_ph }}</td><td>{{ r.t2_brix }}</td><td>{{ r.t2_acidity }}</td><td>{{ r.t2_remarks or '—' }}</td>
+                                <td>{{ r.t3_ph }}</td><td>{{ r.t3_brix }}</td><td>{{ r.t3_acidity }}</td><td>{{ r.t3_remarks or '—' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% else %}
+            <div class="card"><p style="color:var(--muted);">No records found for the selected filters.</p></div>
+            {% endif %}
+        </main>
+    </div>
+</body>
+</html>

@@ -36,6 +36,8 @@ ALLOWED_ROLES = (
 USER_ID_PATTERN = re.compile(r'^[A-Za-z0-9_-]{3,50}$')
 WEIGHT_PRODUCTS = ('Tomato', 'Mango', 'Pulp', 'Guava')
 VEHICLE_NO_PATTERN = re.compile(r'^[A-Za-z]{3,4}-[0-9]{3,4}$')
+LAB_FRUITS = ('Tomato', 'Mango', 'Guava', 'Pulp')
+LAB_FILLING_TYPES = ('Aseptic Filling', 'Non-Aseptic Filling')
 
 bcrypt = Bcrypt(app)
 csrf = CSRFProtect(app)
@@ -226,6 +228,72 @@ def init_db():
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
     """)
+
+        # ---------- LAB MANAGER: TANK ANALYSIS ----------
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS lab_tank_analysis (
+            serial_no BIGSERIAL PRIMARY KEY,
+            batch_id BIGINT NOT NULL REFERENCES production_batches(id) ON DELETE RESTRICT,
+            fruit_type VARCHAR(20) NOT NULL,
+            date DATE NOT NULL,
+            start_time TIME NOT NULL,
+            end_time TIME NOT NULL,
+            t1_ph NUMERIC(5,2), t1_brix NUMERIC(6,2), t1_acidity NUMERIC(5,2), t1_remarks TEXT,
+            t2_ph NUMERIC(5,2), t2_brix NUMERIC(6,2), t2_acidity NUMERIC(5,2), t2_remarks TEXT,
+            t3_ph NUMERIC(5,2), t3_brix NUMERIC(6,2), t3_acidity NUMERIC(5,2), t3_remarks TEXT,
+            created_by VARCHAR(50) NOT NULL REFERENCES users(user_id) ON UPDATE CASCADE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_lab_tank_date   ON lab_tank_analysis(date);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_lab_tank_batch  ON lab_tank_analysis(batch_id);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_lab_tank_user   ON lab_tank_analysis(created_by);")
+
+    # ---------- LAB MANAGER: EVAPORATOR ANALYSIS ----------
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS lab_evaporator_analysis (
+            serial_no BIGSERIAL PRIMARY KEY,
+            batch_id BIGINT NOT NULL REFERENCES production_batches(id) ON DELETE RESTRICT,
+            fruit_type VARCHAR(20) NOT NULL,
+            date DATE NOT NULL,
+            time TIME NOT NULL,
+            ph NUMERIC(5,2), brix NUMERIC(6,2), acidity NUMERIC(5,2),
+            color_ab NUMERIC(6,2), consistency NUMERIC(6,2),
+            remarks TEXT,
+            created_by VARCHAR(50) NOT NULL REFERENCES users(user_id) ON UPDATE CASCADE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_lab_evap_date  ON lab_evaporator_analysis(date);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_lab_evap_batch ON lab_evaporator_analysis(batch_id);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_lab_evap_user  ON lab_evaporator_analysis(created_by);")
+
+    # ---------- LAB MANAGER: FILLING ANALYSIS ----------
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS lab_filling_analysis (
+            serial_no BIGSERIAL PRIMARY KEY,
+            batch_id BIGINT NOT NULL REFERENCES production_batches(id) ON DELETE RESTRICT,
+            fruit_type VARCHAR(20) NOT NULL,
+            filling_type VARCHAR(30) NOT NULL
+                CHECK (filling_type IN ('Aseptic Filling', 'Non-Aseptic Filling')),
+            date DATE NOT NULL,
+            time TIME NOT NULL,
+            drum_no INTEGER NOT NULL CHECK (drum_no >= 0),
+            ph NUMERIC(5,2), brix NUMERIC(6,2), acidity NUMERIC(5,2),
+            consistency NUMERIC(6,2),
+            color_l NUMERIC(6,2), color_a NUMERIC(6,2),
+            color_b NUMERIC(6,2), color_ab NUMERIC(6,2),
+            remarks TEXT,
+            created_by VARCHAR(50) NOT NULL REFERENCES users(user_id) ON UPDATE CASCADE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_lab_fill_date  ON lab_filling_analysis(date);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_lab_fill_batch ON lab_filling_analysis(batch_id);")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_lab_fill_user  ON lab_filling_analysis(created_by);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_rejection_data_date ON rejection_data(date);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_rejection_data_user ON rejection_data(created_by);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_store_created_by ON store_records(created_by);")
@@ -2343,7 +2411,6 @@ def _parse_date(s):
     except (ValueError, TypeError):
         return None
 
-
 def _vehicle_ok(v):
     return bool(v) and bool(VEHICLE_NO_PATTERN.match(v.strip()))
 
@@ -3379,6 +3446,619 @@ def production_insights():
         submitted=submitted,
         insights=insights,
         errors=errors,
+    )
+
+# =========================================================
+# LAB MANAGER
+# =========================================================
+
+def _parse_time(v):
+    """Parse HTML time ('HH:MM' or 'HH:MM:SS') into datetime.time."""
+    v = (v or '').strip()
+    if not v:
+        return None
+    for fmt in ('%H:%M', '%H:%M:%S'):
+        try:
+            return datetime.strptime(v, fmt).time()
+        except ValueError:
+            continue
+    return None
+
+
+def _lab_batches():
+    """All batches for lab dropdowns: id + display label."""
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT id, batch_no, product_type, production_date
+        FROM production_batches
+        ORDER BY production_date DESC, batch_no ASC
+    """)
+    rows = cur.fetchall()
+    cur.close(); conn.close()
+    return rows
+
+
+def _batch_by_id(batch_id):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT id, batch_no, product_type, production_date FROM production_batches WHERE id = %s", (batch_id,))
+    row = cur.fetchone()
+    cur.close(); conn.close()
+    return row
+
+@app.route('/lab/enter', methods=['GET'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_enter():
+    return render_template(
+        'lab_enter.html',
+        batches=_lab_batches(),
+        fruits=LAB_FRUITS,
+        filling_types=LAB_FILLING_TYPES,
+    )
+
+
+# ---------- Section 1: Tank Analysis ----------
+@app.route('/lab/tank/save', methods=['POST'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_tank_save():
+    f = lambda k: request.form.get(k, '').strip()
+
+    batch_id_raw = f('batch_id')
+    fruit = f('fruit_type')
+    date_obj = _parse_date(f('date'))
+    start_t = _parse_time(f('start_time'))
+    end_t   = _parse_time(f('end_time'))
+
+    errors = []
+    if not batch_id_raw.isdigit():
+        errors.append('Batch No. is required.')
+        batch_id = None
+    else:
+        batch_id = int(batch_id_raw)
+        if not _batch_by_id(batch_id):
+            errors.append('Selected batch does not exist.')
+
+    if fruit not in LAB_FRUITS: errors.append('Invalid Fruit Type.')
+    if not date_obj: errors.append('Date is required.')
+    if not start_t:  errors.append('Start Time is required.')
+    if not end_t:    errors.append('End Time is required.')
+
+    tanks = {}
+    for n in (1, 2, 3):
+        ph, e = _to_dec(f(f't{n}_ph'), f'Tank {n} pH');      errors += [e] if e else []
+        br, e = _to_dec(f(f't{n}_brix'), f'Tank {n} Brix');  errors += [e] if e else []
+        ac, e = _to_dec(f(f't{n}_acidity'), f'Tank {n} Acidity'); errors += [e] if e else []
+        rem = f(f't{n}_remarks') or None
+        if ph is None: errors.append(f'Tank {n} pH is required.')
+        if br is None: errors.append(f'Tank {n} Brix is required.')
+        if ac is None: errors.append(f'Tank {n} Acidity is required.')
+        if ph is not None and ph < 0: errors.append(f'Tank {n} pH must be non-negative.')
+        if br is not None and br < 0: errors.append(f'Tank {n} Brix must be non-negative.')
+        if ac is not None and ac < 0: errors.append(f'Tank {n} Acidity must be non-negative.')
+        tanks[n] = {'ph': ph, 'brix': br, 'acidity': ac, 'remarks': rem}
+
+    if errors:
+        for e in errors: flash(e, 'danger')
+        return redirect(url_for('lab_enter'))
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            INSERT INTO lab_tank_analysis (
+                batch_id, fruit_type, date, start_time, end_time,
+                t1_ph, t1_brix, t1_acidity, t1_remarks,
+                t2_ph, t2_brix, t2_acidity, t2_remarks,
+                t3_ph, t3_brix, t3_acidity, t3_remarks,
+                created_by
+            ) VALUES (%s,%s,%s,%s,%s, %s,%s,%s,%s, %s,%s,%s,%s, %s,%s,%s,%s, %s)
+            RETURNING serial_no
+        """, (
+            batch_id, fruit, date_obj, start_t, end_t,
+            tanks[1]['ph'], tanks[1]['brix'], tanks[1]['acidity'], tanks[1]['remarks'],
+            tanks[2]['ph'], tanks[2]['brix'], tanks[2]['acidity'], tanks[2]['remarks'],
+            tanks[3]['ph'], tanks[3]['brix'], tanks[3]['acidity'], tanks[3]['remarks'],
+            session['user_id']
+        ))
+        serial = cur.fetchone()['serial_no']
+        conn.commit()
+        flash(f'Tank Analysis saved (Serial No. {serial}).', 'success')
+    except Exception:
+        conn.rollback()
+        flash('Database error while saving Tank Analysis.', 'danger')
+    finally:
+        cur.close(); conn.close()
+
+    return redirect(url_for('lab_enter'))
+
+
+# ---------- Section 2: Evaporator Analysis ----------
+@app.route('/lab/evaporator/save', methods=['POST'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_evaporator_save():
+    f = lambda k: request.form.get(k, '').strip()
+    batch_id_raw = f('batch_id')
+    fruit = f('fruit_type')
+    date_obj = _parse_date(f('date'))
+    time_obj = _parse_time(f('time'))
+
+    errors = []
+    if not batch_id_raw.isdigit():
+        errors.append('Batch No. is required.'); batch_id = None
+    else:
+        batch_id = int(batch_id_raw)
+        if not _batch_by_id(batch_id):
+            errors.append('Selected batch does not exist.')
+    if fruit not in LAB_FRUITS: errors.append('Invalid Fruit Type.')
+    if not date_obj: errors.append('Date is required.')
+    if not time_obj: errors.append('Time is required.')
+
+    ph, e = _to_dec(f('ph'), 'pH'); errors += [e] if e else []
+    br, e = _to_dec(f('brix'), 'Brix'); errors += [e] if e else []
+    ac, e = _to_dec(f('acidity'), 'Acidity'); errors += [e] if e else []
+    cab, e = _to_dec(f('color_ab'), 'Color a/b'); errors += [e] if e else []
+    con, e = _to_dec(f('consistency'), 'Consistency'); errors += [e] if e else []
+
+    if ph is None: errors.append('pH is required.')
+    if br is None: errors.append('Brix is required.')
+    if ac is None: errors.append('Acidity is required.')
+    if ph is not None and ph < 0: errors.append('pH must be non-negative.')
+    if br is not None and br < 0: errors.append('Brix must be non-negative.')
+    if ac is not None and ac < 0: errors.append('Acidity must be non-negative.')
+
+    if errors:
+        for e in errors: flash(e, 'danger')
+        return redirect(url_for('lab_enter'))
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            INSERT INTO lab_evaporator_analysis (
+                batch_id, fruit_type, date, time, ph, brix, acidity,
+                color_ab, consistency, remarks, created_by
+            ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            RETURNING serial_no
+        """, (
+            batch_id, fruit, date_obj, time_obj, ph, br, ac,
+            cab, con, f('remarks') or None, session['user_id']
+        ))
+        serial = cur.fetchone()['serial_no']
+        conn.commit()
+        flash(f'Evaporator Analysis saved (Serial No. {serial}).', 'success')
+    except Exception:
+        conn.rollback()
+        flash('Database error while saving Evaporator Analysis.', 'danger')
+    finally:
+        cur.close(); conn.close()
+
+    return redirect(url_for('lab_enter'))
+
+
+# ---------- Section 3: Filling Analysis ----------
+@app.route('/lab/filling/save', methods=['POST'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_filling_save():
+    f = lambda k: request.form.get(k, '').strip()
+    batch_id_raw = f('batch_id')
+    fruit = f('fruit_type')
+    filling_type = f('filling_type')
+    date_obj = _parse_date(f('date'))
+    time_obj = _parse_time(f('time'))
+
+    errors = []
+    if not batch_id_raw.isdigit():
+        errors.append('Batch No. is required.'); batch_id = None
+    else:
+        batch_id = int(batch_id_raw)
+        if not _batch_by_id(batch_id):
+            errors.append('Selected batch does not exist.')
+    if fruit not in LAB_FRUITS: errors.append('Invalid Fruit Type.')
+    if filling_type not in LAB_FILLING_TYPES: errors.append('Invalid Filling Type.')
+    if not date_obj: errors.append('Date is required.')
+    if not time_obj: errors.append('Time is required.')
+
+    drum_no, e = _to_int(f('drum_no'), 'Drum No.', required=True); errors += [e] if e else []
+    if drum_no is not None and drum_no < 0: errors.append('Drum No. must be non-negative.')
+
+    ph, e = _to_dec(f('ph'), 'pH'); errors += [e] if e else []
+    br, e = _to_dec(f('brix'), 'Brix'); errors += [e] if e else []
+    ac, e = _to_dec(f('acidity'), 'Acidity'); errors += [e] if e else []
+    con, e = _to_dec(f('consistency'), 'Consistency'); errors += [e] if e else []
+    cl, e = _to_dec(f('color_l'), 'Color L'); errors += [e] if e else []
+    ca, e = _to_dec(f('color_a'), 'Color a'); errors += [e] if e else []
+    cb, e = _to_dec(f('color_b'), 'Color b'); errors += [e] if e else []
+    cab, e = _to_dec(f('color_ab'), 'Color a/b'); errors += [e] if e else []
+
+    if ph is None: errors.append('pH is required.')
+    if br is None: errors.append('Brix is required.')
+    if ac is None: errors.append('Acidity is required.')
+    if con is None: errors.append('Consistency is required.')
+    if cl is None: errors.append('Color L is required.')
+    if ca is None: errors.append('Color a is required.')
+    if cb is None: errors.append('Color b is required.')
+    if cab is None: errors.append('Color a/b is required.')
+    for label, v in [('pH', ph), ('Brix', br), ('Acidity', ac), ('Consistency', con),
+                     ('Color L', cl), ('Color a', ca), ('Color b', cb), ('Color a/b', cab)]:
+        if v is not None and v < 0:
+            errors.append(f'{label} must be non-negative.')
+
+    if errors:
+        for e in errors: flash(e, 'danger')
+        return redirect(url_for('lab_enter'))
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            INSERT INTO lab_filling_analysis (
+                batch_id, fruit_type, filling_type, date, time, drum_no,
+                ph, brix, acidity, consistency,
+                color_l, color_a, color_b, color_ab,
+                remarks, created_by
+            ) VALUES (%s,%s,%s,%s,%s,%s, %s,%s,%s,%s, %s,%s,%s,%s, %s,%s)
+            RETURNING serial_no
+        """, (
+            batch_id, fruit, filling_type, date_obj, time_obj, drum_no,
+            ph, br, ac, con, cl, ca, cb, cab,
+            f('remarks') or None, session['user_id']
+        ))
+        serial = cur.fetchone()['serial_no']
+        conn.commit()
+        flash(f'Filling Analysis saved (Serial No. {serial}).', 'success')
+    except Exception:
+        conn.rollback()
+        flash('Database error while saving Filling Analysis.', 'danger')
+    finally:
+        cur.close(); conn.close()
+
+    return redirect(url_for('lab_enter'))
+
+def _lab_query(table, user_id, batch_id, start_date, end_date, fruit_type):
+    """Generic filtered query for a lab table."""
+    sql = f"SELECT la.*, pb.batch_no, pb.product_type FROM {table} la JOIN production_batches pb ON pb.id = la.batch_id WHERE la.created_by = %s"
+    params = [user_id]
+    if batch_id:
+        sql += " AND la.batch_id = %s"; params.append(batch_id)
+    if start_date:
+        sql += " AND la.date >= %s"; params.append(start_date)
+    if end_date:
+        sql += " AND la.date <= %s"; params.append(end_date)
+    if fruit_type:
+        sql += " AND la.fruit_type = %s"; params.append(fruit_type)
+    sql += " ORDER BY la.date ASC, la.serial_no ASC"
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute(sql, params)
+    rows = cur.fetchall()
+    cur.close(); conn.close()
+    return rows
+
+
+@app.route('/lab/tank/records', methods=['GET'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_tank_records():
+    batch_id_raw = request.args.get('batch_id', '').strip()
+    start_raw = request.args.get('start', '').strip()
+    end_raw   = request.args.get('end', '').strip()
+    fruit_type = request.args.get('fruit_type', '').strip()
+
+    batch_id = int(batch_id_raw) if batch_id_raw.isdigit() else None
+    start_date = _parse_date(start_raw)
+    end_date   = _parse_date(end_raw)
+
+    rows = _lab_query('lab_tank_analysis', session['user_id'],
+                      batch_id, start_date, end_date, fruit_type or None)
+
+    return render_template('lab_tank_records.html',
+        batches=_lab_batches(), fruits=LAB_FRUITS,
+        batch_id=batch_id_raw, start=start_raw, end=end_raw,
+        fruit_type=fruit_type, rows=rows)
+
+
+@app.route('/lab/evaporator/records', methods=['GET'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_evaporator_records():
+    batch_id_raw = request.args.get('batch_id', '').strip()
+    start_raw = request.args.get('start', '').strip()
+    end_raw   = request.args.get('end', '').strip()
+    fruit_type = request.args.get('fruit_type', '').strip()
+
+    batch_id = int(batch_id_raw) if batch_id_raw.isdigit() else None
+    start_date = _parse_date(start_raw)
+    end_date   = _parse_date(end_raw)
+
+    rows = _lab_query('lab_evaporator_analysis', session['user_id'],
+                      batch_id, start_date, end_date, fruit_type or None)
+
+    return render_template('lab_evaporator_records.html',
+        batches=_lab_batches(), fruits=LAB_FRUITS,
+        batch_id=batch_id_raw, start=start_raw, end=end_raw,
+        fruit_type=fruit_type, rows=rows)
+
+
+@app.route('/lab/filling/records', methods=['GET'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_filling_records():
+    batch_id_raw = request.args.get('batch_id', '').strip()
+    start_raw = request.args.get('start', '').strip()
+    end_raw   = request.args.get('end', '').strip()
+    fruit_type = request.args.get('fruit_type', '').strip()
+
+    batch_id = int(batch_id_raw) if batch_id_raw.isdigit() else None
+    start_date = _parse_date(start_raw)
+    end_date   = _parse_date(end_raw)
+
+    rows = _lab_query('lab_filling_analysis', session['user_id'],
+                      batch_id, start_date, end_date, fruit_type or None)
+
+    return render_template('lab_filling_records.html',
+        batches=_lab_batches(), fruits=LAB_FRUITS,
+        batch_id=batch_id_raw, start=start_raw, end=end_raw,
+        fruit_type=fruit_type, rows=rows)
+
+# ---------- Tank PDF ----------
+@app.route('/lab/tank/records/pdf', methods=['GET'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_tank_pdf():
+    batch_id_raw = request.args.get('batch_id', '').strip()
+    batch_id = int(batch_id_raw) if batch_id_raw.isdigit() else None
+    start_date = _parse_date(request.args.get('start'))
+    end_date   = _parse_date(request.args.get('end'))
+    fruit_type = (request.args.get('fruit_type') or '').strip() or None
+
+    rows = _lab_query('lab_tank_analysis', session['user_id'],
+                      batch_id, start_date, end_date, fruit_type)
+
+    html = render_template('lab_tank_pdf.html', rows=rows)
+
+    from xhtml2pdf import pisa
+    result = io.BytesIO()
+    pisa_status = pisa.CreatePDF(html, dest=result, encoding='utf-8')
+    if pisa_status.err:
+        flash('PDF generation failed.', 'danger')
+        return redirect(url_for('lab_tank_records'))
+
+    result.seek(0)
+    return send_file(
+        result, as_attachment=True,
+        download_name=f"Tank_Analysis_{start_date or 'all'}_{end_date or 'all'}.pdf",
+        mimetype='application/pdf'
+    )
+
+@app.route('/lab/tank/records/excel', methods=['GET'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_tank_excel():
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+
+    batch_id_raw = request.args.get('batch_id', '').strip()
+    batch_id = int(batch_id_raw) if batch_id_raw.isdigit() else None
+    start_date = _parse_date(request.args.get('start'))
+    end_date   = _parse_date(request.args.get('end'))
+    fruit_type = (request.args.get('fruit_type') or '').strip() or None
+
+    rows = _lab_query('lab_tank_analysis', session['user_id'],
+                      batch_id, start_date, end_date, fruit_type)
+
+    wb = Workbook(); ws = wb.active; ws.title = "Tank Analysis"
+    green = PatternFill('solid', fgColor='1B5E20')
+    gold  = PatternFill('solid', fgColor='FBC02D')
+    bw = Font(bold=True, color='FFFFFF', size=11)
+    bd = Font(bold=True, color='1B5E20', size=10)
+    thin = Side(border_style='thin', color='BFBFBF')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    center = Alignment(horizontal='center', vertical='center', wrap_text=True)
+
+    ws.merge_cells('A1:S1')
+    ws['A1'] = "AL-RAHIM AGRI PROCESSING PVT. LTD. — Tank Analysis"
+    ws['A1'].font = Font(bold=True, size=14, color='1B5E20'); ws['A1'].alignment = center
+
+    headers = ["Serial No.","Batch","Fruit","Date","Start","End",
+               "T1 pH","T1 Brix","T1 Acidity","T1 Remarks",
+               "T2 pH","T2 Brix","T2 Acidity","T2 Remarks",
+               "T3 pH","T3 Brix","T3 Acidity","T3 Remarks"]
+    for i, h in enumerate(headers, start=1):
+        c = ws.cell(row=3, column=i, value=h)
+        c.font = bw; c.fill = green; c.border = border; c.alignment = center
+
+    r_idx = 4
+    for r in rows:
+        vals = [r['serial_no'], r['batch_no'], r['fruit_type'], str(r['date']),
+                str(r['start_time']), str(r['end_time']),
+                r['t1_ph'], r['t1_brix'], r['t1_acidity'], r['t1_remarks'] or '',
+                r['t2_ph'], r['t2_brix'], r['t2_acidity'], r['t2_remarks'] or '',
+                r['t3_ph'], r['t3_brix'], r['t3_acidity'], r['t3_remarks'] or '']
+        for i, v in enumerate(vals, start=1):
+            c = ws.cell(row=r_idx, column=i, value=v)
+            c.border = border; c.alignment = center
+        r_idx += 1
+
+    output = io.BytesIO(); wb.save(output); output.seek(0)
+    return send_file(
+        output, as_attachment=True,
+        download_name=f"Tank_Analysis_{start_date or 'all'}_{end_date or 'all'}.xlsx",
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+
+# ---------- Evaporator Excel ----------
+@app.route('/lab/evaporator/records/excel', methods=['GET'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_evaporator_excel():
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+
+    batch_id_raw = request.args.get('batch_id', '').strip()
+    batch_id = int(batch_id_raw) if batch_id_raw.isdigit() else None
+    start_date = _parse_date(request.args.get('start'))
+    end_date   = _parse_date(request.args.get('end'))
+    fruit_type = (request.args.get('fruit_type') or '').strip() or None
+
+    rows = _lab_query('lab_evaporator_analysis', session['user_id'],
+                      batch_id, start_date, end_date, fruit_type)
+
+    wb = Workbook(); ws = wb.active; ws.title = "Evaporator Analysis"
+    green = PatternFill('solid', fgColor='1B5E20')
+    bw = Font(bold=True, color='FFFFFF', size=11)
+    thin = Side(border_style='thin', color='BFBFBF')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    center = Alignment(horizontal='center', vertical='center', wrap_text=True)
+
+    ws.merge_cells('A1:K1')
+    ws['A1'] = "AL-RAHIM AGRI PROCESSING PVT. LTD. — Evaporator Analysis"
+    ws['A1'].font = Font(bold=True, size=14, color='1B5E20'); ws['A1'].alignment = center
+
+    headers = ["Serial No.","Batch","Fruit","Date","Time",
+               "pH","Brix","Acidity","Color a/b","Consistency","Remarks"]
+    for i, h in enumerate(headers, start=1):
+        c = ws.cell(row=3, column=i, value=h)
+        c.font = bw; c.fill = green; c.border = border; c.alignment = center
+
+    r_idx = 4
+    for r in rows:
+        vals = [r['serial_no'], r['batch_no'], r['fruit_type'], str(r['date']), str(r['time']),
+                r['ph'], r['brix'], r['acidity'],
+                r['color_ab'] if r['color_ab'] is not None else '',
+                r['consistency'] if r['consistency'] is not None else '',
+                r['remarks'] or '']
+        for i, v in enumerate(vals, start=1):
+            c = ws.cell(row=r_idx, column=i, value=v)
+            c.border = border; c.alignment = center
+        r_idx += 1
+
+    output = io.BytesIO(); wb.save(output); output.seek(0)
+    return send_file(
+        output, as_attachment=True,
+        download_name=f"Evaporator_Analysis_{start_date or 'all'}_{end_date or 'all'}.xlsx",
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+
+
+# ---------- Evaporator PDF ----------
+@app.route('/lab/evaporator/records/pdf', methods=['GET'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_evaporator_pdf():
+    batch_id_raw = request.args.get('batch_id', '').strip()
+    batch_id = int(batch_id_raw) if batch_id_raw.isdigit() else None
+    start_date = _parse_date(request.args.get('start'))
+    end_date   = _parse_date(request.args.get('end'))
+    fruit_type = (request.args.get('fruit_type') or '').strip() or None
+
+    rows = _lab_query('lab_evaporator_analysis', session['user_id'],
+                      batch_id, start_date, end_date, fruit_type)
+
+    html = render_template('lab_evaporator_pdf.html', rows=rows)
+
+    from xhtml2pdf import pisa
+    result = io.BytesIO()
+    pisa_status = pisa.CreatePDF(html, dest=result, encoding='utf-8')
+    if pisa_status.err:
+        flash('PDF generation failed.', 'danger')
+        return redirect(url_for('lab_evaporator_records'))
+
+    result.seek(0)
+    return send_file(
+        result, as_attachment=True,
+        download_name=f"Evaporator_Analysis_{start_date or 'all'}_{end_date or 'all'}.pdf",
+        mimetype='application/pdf'
+    )
+
+
+# ---------- Filling Excel ----------
+@app.route('/lab/filling/records/excel', methods=['GET'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_filling_excel():
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+
+    batch_id_raw = request.args.get('batch_id', '').strip()
+    batch_id = int(batch_id_raw) if batch_id_raw.isdigit() else None
+    start_date = _parse_date(request.args.get('start'))
+    end_date   = _parse_date(request.args.get('end'))
+    fruit_type = (request.args.get('fruit_type') or '').strip() or None
+
+    rows = _lab_query('lab_filling_analysis', session['user_id'],
+                      batch_id, start_date, end_date, fruit_type)
+
+    wb = Workbook(); ws = wb.active; ws.title = "Filling Analysis"
+    green = PatternFill('solid', fgColor='1B5E20')
+    bw = Font(bold=True, color='FFFFFF', size=11)
+    thin = Side(border_style='thin', color='BFBFBF')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    center = Alignment(horizontal='center', vertical='center', wrap_text=True)
+
+    ws.merge_cells('A1:P1')
+    ws['A1'] = "AL-RAHIM AGRI PROCESSING PVT. LTD. — Filling Analysis"
+    ws['A1'].font = Font(bold=True, size=14, color='1B5E20'); ws['A1'].alignment = center
+
+    headers = ["Serial No.","Batch","Fruit","Filling Type","Date","Time","Drum No.",
+               "pH","Brix","Acidity","Consistency","Color L","Color a","Color b","Color a/b","Remarks"]
+    for i, h in enumerate(headers, start=1):
+        c = ws.cell(row=3, column=i, value=h)
+        c.font = bw; c.fill = green; c.border = border; c.alignment = center
+
+    r_idx = 4
+    for r in rows:
+        vals = [r['serial_no'], r['batch_no'], r['fruit_type'], r['filling_type'],
+                str(r['date']), str(r['time']), r['drum_no'],
+                r['ph'], r['brix'], r['acidity'], r['consistency'],
+                r['color_l'], r['color_a'], r['color_b'], r['color_ab'],
+                r['remarks'] or '']
+        for i, v in enumerate(vals, start=1):
+            c = ws.cell(row=r_idx, column=i, value=v)
+            c.border = border; c.alignment = center
+        r_idx += 1
+
+    output = io.BytesIO(); wb.save(output); output.seek(0)
+    return send_file(
+        output, as_attachment=True,
+        download_name=f"Filling_Analysis_{start_date or 'all'}_{end_date or 'all'}.xlsx",
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+
+
+# ---------- Filling PDF ----------
+@app.route('/lab/filling/records/pdf', methods=['GET'])
+@login_required
+@role_required(['Lab Manager'])
+def lab_filling_pdf():
+    batch_id_raw = request.args.get('batch_id', '').strip()
+    batch_id = int(batch_id_raw) if batch_id_raw.isdigit() else None
+    start_date = _parse_date(request.args.get('start'))
+    end_date   = _parse_date(request.args.get('end'))
+    fruit_type = (request.args.get('fruit_type') or '').strip() or None
+
+    rows = _lab_query('lab_filling_analysis', session['user_id'],
+                      batch_id, start_date, end_date, fruit_type)
+
+    html = render_template('lab_filling_pdf.html', rows=rows)
+
+    from xhtml2pdf import pisa
+    result = io.BytesIO()
+    pisa_status = pisa.CreatePDF(html, dest=result, encoding='utf-8')
+    if pisa_status.err:
+        flash('PDF generation failed.', 'danger')
+        return redirect(url_for('lab_filling_records'))
+
+    result.seek(0)
+    return send_file(
+        result, as_attachment=True,
+        download_name=f"Filling_Analysis_{start_date or 'all'}_{end_date or 'all'}.pdf",
+        mimetype='application/pdf'
     )
 
 if __name__ == '__main__':

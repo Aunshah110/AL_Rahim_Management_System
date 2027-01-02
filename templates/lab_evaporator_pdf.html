@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8">
+<style>
+@page { size: A4 landscape; margin: 10mm 8mm; }
+body { font-family: Arial, sans-serif; font-size: 7.5pt; color: #263238; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border: 1px solid #cfd8dc; padding: 3px 5px; text-align: center; }
+thead th { background: #1b5e20; color: #fff; }
+h2 { color: #1b5e20; font-size: 12pt; }
+</style></head>
+<body>
+    <h2>AL-RAHIM AGRI PROCESSING PVT. LTD. — Evaporator Analysis</h2>
+    <table>
+        <thead><tr>
+            <th>Serial No.</th><th>Batch</th><th>Fruit</th><th>Date</th><th>Time</th>
+            <th>pH</th><th>Brix</th><th>Acidity</th><th>Color a/b</th><th>Consistency</th><th>Remarks</th>
+        </tr></thead>
+        <tbody>
+        {% for r in rows %}
+            <tr>
+                <td>{{ r.serial_no }}</td><td>{{ r.batch_no }}</td><td>{{ r.fruit_type }}</td>
+                <td>{{ r.date }}</td><td>{{ r.time }}</td>
+                <td>{{ r.ph }}</td><td>{{ r.brix }}</td><td>{{ r.acidity }}</td>
+                <td>{{ r.color_ab if r.color_ab is not none else '—' }}</td>
+                <td>{{ r.consistency if r.consistency is not none else '—' }}</td>
+                <td>{{ r.remarks or '—' }}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="11">No records found.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</body></html>

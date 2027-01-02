@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Lab {{ section|capitalize }} Records</title>
+    <style>
+        @page { size: A4 landscape; margin: 10mm 8mm; }
+        * { box-sizing: border-box; margin: 0; padding: 0;
+            font-family: 'Segoe UI', Arial, sans-serif; }
+        body { color: #263238; font-size: 8pt; }
+        .report-header { display: flex; align-items: center; gap: 12px;
+            border-bottom: 2px solid #1b5e20; padding-bottom: 8px; margin-bottom: 10px; }
+        .report-header img { width: 50px; height: 50px; }
+        .report-header h2 { color: #1b5e20; font-size: 12pt; }
+        .report-header p { color: #607d8b; font-size: 8pt; margin-top: 2px; }
+        .meta { font-size: 8pt; margin-bottom: 10px; color: #455a64; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #cfd8dc; padding: 3px 5px; text-align: center;
+            vertical-align: middle; word-break: break-word; }
+        thead th { background: #1b5e20; color: #fff; font-size: 7pt; font-weight: 700; }
+        tbody td { font-size: 7.5pt; }
+    </style>
+</head>
+<body>
+    <div class="report-header">
+        {% if logo_url %}<img src="{{ logo_url }}" alt="Logo">{% endif %}
+        <div>
+            <h2>AL-RAHIM AGRI PROCESSING PVT. LTD.</h2>
+            <p>Lab {{ section|capitalize }} Records</p>
+        </div>
+    </div>
+    <div class="meta">
+        {% if date_from or date_to %}
+        <strong>Date Range:</strong> {{ date_from or '—' }} to {{ date_to or '—' }}
+        {% endif %}
+        {% if fruit %}&nbsp;|&nbsp;<strong>Fruit:</strong> {{ fruit }}{% endif %}
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>#</th><th>Date</th><th>Batch</th><th>Fruit</th>
+                {% if section == 'tank' %}
+                    <th>Start</th><th>End</th>
+                    <th>T1 pH</th><th>T1 Brix</th><th>T1 Acidity</th>
+                    <th>T2 pH</th><th>T2 Brix</th><th>T2 Acidity</th>
+                    <th>T3 pH</th><th>T3 Brix</th><th>T3 Acidity</th>
+                {% elif section == 'evaporator' %}
+                    <th>Time</th><th>pH</th><th>Brix</th><th>Acidity</th><th>Remarks</th>
+                {% elif section == 'filling' %}
+                    <th>Filling Type</th><th>Time</th><th>Drum No.</th>
+                    <th>pH</th><th>Brix</th><th>Acidity</th><th>Consistency</th>
+                    <th>L</th><th>a</th><th>b</th><th>a/b</th><th>Remarks</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td>{{ r.serial_no }}</td>
+                <td>{{ r.analysis_date }}</td>
+                <td>{{ r.batch_no }}</td>
+                <td>{{ r.fruit_type }}</td>
+                {% if section == 'tank' %}
+                    <td>{{ r.start_time.strftime('%H:%M') }}</td>
+                    <td>{{ r.end_time.strftime('%H:%M') }}</td>
+                    <td>{{ r.t1_ph }}</td><td>{{ r.t1_brix }}</td><td>{{ r.t1_acidity }}</td>
+                    <td>{{ r.t2_ph }}</td><td>{{ r.t2_brix }}</td><td>{{ r.t2_acidity }}</td>
+                    <td>{{ r.t3_ph }}</td><td>{{ r.t3_brix }}</td><td>{{ r.t3_acidity }}</td>
+                {% elif section == 'evaporator' %}
+                    <td>{{ r.time.strftime('%H:%M') }}</td>
+                    <td>{{ r.ph }}</td><td>{{ r.brix }}</td><td>{{ r.acidity }}</td>
+                    <td>{{ r.remarks or '—' }}</td>
+                {% elif section == 'filling' %}
+                    <td>{{ r.filling_type }}</td>
+                    <td>{{ r.time.strftime('%H:%M') }}</td>
+                    <td>{{ r.drum_no }}</td>
+                    <td>{{ r.ph }}</td><td>{{ r.brix }}</td><td>{{ r.acidity }}</td>
+                    <td>{{ r.consistency }}</td>
+                    <td>{{ r.color_l }}</td><td>{{ r.color_a }}</td><td>{{ r.color_b }}</td><td>{{ r.color_ab }}</td>
+                    <td>{{ r.remarks or '—' }}</td>
+                {% endif %}
+            </tr>
+            {% else %}
+            <tr><td colspan="20">No records found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>
